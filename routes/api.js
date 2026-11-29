@@ -1210,10 +1210,28 @@ async function summary(user) {
   };
 }
 
-async function recordAdDelivery(ad, eventType) {
+// Sunucusuz ortamda (Vercel + Neon) boşta kalan bağlantı sunucu tarafında kapanabilir; ilk sorgu
+// "Connection terminated" gibi bir hatayla düşer. Bu hatalarda bağlantı atılır ve işlem bir kez yeniden denenir.
+function isConnectionError(error) {
+  const code = error && error.code;
+  return code === 'ECONNRESET' || code === 'EPIPE' || code === 'ETIMEDOUT' || code === '57P01' || code === '57P02' || code === '57P03'
+    || /connection (terminated|ended)|terminating connection|timeout exceeded when trying to connect/i.test(String(error && error.message));
+}
+
+async function queryWithRetry(sql, params) {
+  try {
+    return await pool.query(sql, params);
+  } catch (error) {
+    if (!isConnectionError(error)) throw error;
+    return pool.query(sql, params);
+  }
+}
+
+async function recordAdDelivery(ad, eventType, attempt = 1) {
   const client = await pool.connect();
   const impression = eventType === 'impression' ? 1 : 0;
   const click = eventType === 'click' ? 1 : 0;
+  let failure = null;
   try {
     await client.query('BEGIN');
     await client.query(
@@ -1237,9 +1255,25 @@ async function recordAdDelivery(ad, eventType) {
     );
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally { client.release(); }
+    failure = error;
+    await client.query('ROLLBACK').catch(() => {});
+  } finally {
+    // Bağlantı hatasında istemci havuzdan atılır (release(error)); sağlam bağlantı geri döner.
+    client.release(failure && isConnectionError(failure) ? failure : undefined);
+  }
+  if (failure) {
+    if (attempt === 1 && isConnectionError(failure)) return recordAdDelivery(ad, eventType, 2);
+    throw failure;
+  }
+}
+
+// Gösterim/tıklama sayımı reklamın kendisinden önemli değil: kayıt düşerse loglanır, okur etkilenmez.
+async function trackAdEvent(ad, eventType) {
+  try {
+    await recordAdDelivery(ad, eventType);
+  } catch (error) {
+    console.error(`Reklam ${eventType} kaydı yazılamadı (kreatif ${ad.creative_id}):`, error.message);
+  }
 }
 
 async function handleApi(req, res, pathname, url) {
@@ -1311,7 +1345,7 @@ async function handleApi(req, res, pathname, url) {
     }
     const adClick = pathname.match(/^\/api\/ads\/(\d+)\/click$/);
     if (req.method === 'GET' && adClick) {
-      const { rows } = await pool.query(
+      const { rows } = await queryWithRetry(
         `SELECT cr.id AS creative_id, cr.target_url, cr.headline AS creative_headline, cr.campaign_id,
                 cp.placement_id, c.name AS campaign_name, c.regulatory_reference,
                 a.company_name AS advertiser_name, p.placement_key, p.display_name AS placement_name,
@@ -1326,7 +1360,7 @@ async function handleApi(req, res, pathname, url) {
       );
       if (!rows[0] || !rows[0].target_url.startsWith('https://')) throw new HttpError(404, 'Reklam bulunamadı.');
       if (allowAdEvent(clientIp(req), 'click', adClick[1], rows[0].placement_key)) {
-        await recordAdDelivery(rows[0], 'click');
+        await trackAdEvent(rows[0], 'click');
       }
       res.writeHead(302, { Location: rows[0].target_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
       return res.end();
@@ -1334,7 +1368,9 @@ async function handleApi(req, res, pathname, url) {
     const adImpression = pathname.match(/^\/api\/ads\/(\d+)\/impression$/);
     if (req.method === 'GET' && adImpression) {
       const placementKey = String(url.searchParams.get('placement') || '');
-      const { rows } = await pool.query(
+      let rows = [];
+      try {
+        ({ rows } = await queryWithRetry(
         `SELECT cr.id AS creative_id, cr.campaign_id, cr.headline AS creative_headline, cr.target_url, c.name AS campaign_name,
                 c.regulatory_reference, a.company_name AS advertiser_name, p.id AS placement_id,
                 p.placement_key, p.display_name AS placement_name, p.format AS placement_format,
@@ -1345,9 +1381,14 @@ async function handleApi(req, res, pathname, url) {
            JOIN media_assets m ON m.id=cr.media_id
           WHERE cr.id=$1 AND cr.status='approved' AND p.placement_key=$2 AND p.is_active=TRUE AND c.status='active'
             AND (c.starts_at IS NULL OR c.starts_at<=NOW()) AND (c.ends_at IS NULL OR c.ends_at>NOW()) LIMIT 1`, [adImpression[1], placementKey]
-      );
+        ));
+      } catch (error) {
+        console.error(`Reklam gösterimi okunamadı (kreatif ${adImpression[1]}):`, error.message);
+        res.writeHead(204, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end();
+      }
       if (rows[0] && allowAdEvent(clientIp(req), 'impression', adImpression[1], placementKey)) {
-        await recordAdDelivery(rows[0], 'impression');
+        await trackAdEvent(rows[0], 'impression');
       }
       res.writeHead(rows[0] ? 204 : 404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
       return res.end();
