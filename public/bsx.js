@@ -170,6 +170,41 @@
     });
   }
 
+  // Ana menü satıra sığmazsa sondaki bağlantılar gizlenir ve ok düğmesinin açtığı listede gösterilir.
+  function initNavFit() {
+    var nav = document.querySelector('.bsx-nav');
+    var more = nav && nav.querySelector('[data-bsx-more]');
+    if (!more) return;
+    var links = $$(nav, '.bsx-nav > .bsx-nav-link');
+    var extra = $$(more, '.bsx-dropdown-menu a');
+    if (links.length !== extra.length) return;
+    function overflows() { return nav.scrollWidth > nav.clientWidth + 1; }
+    function fit() {
+      more.classList.remove('is-open');
+      links.forEach(function (l) { l.hidden = false; });
+      extra.forEach(function (a) { a.hidden = true; });
+      more.hidden = true;
+      if (!nav.offsetWidth || !overflows()) return;
+      more.hidden = false;
+      for (var i = links.length - 1; i >= 0 && overflows(); i--) {
+        links[i].hidden = true;
+        extra[i].hidden = false;
+      }
+    }
+    nav.classList.add('is-fit');
+    fit();
+    var timer = null;
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(fit, 60);
+    }
+    // Başlık satırının genişliği değişince (pencere, yakınlaştırma, yazı tipi) yeniden hesaplanır.
+    if (window.ResizeObserver && nav.parentNode) new ResizeObserver(schedule).observe(nav.parentNode);
+    else window.addEventListener('resize', schedule);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    window.addEventListener('load', fit);
+  }
+
   // Koyu tema: sunucu varsayılanı body.bsx-dark ile gelir; ziyaretçinin kendi seçimi
   // localStorage 'bsx-dark' ('on'|'off') içinde saklanır ve varsayılanın üstüne yazar.
   function initTheme() {
@@ -278,6 +313,7 @@
     initTotop();
     initMenu();
     initDropdowns();
+    initNavFit();
     initTheme();
   }
 

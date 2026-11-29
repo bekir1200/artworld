@@ -141,6 +141,16 @@ h1, h2, h3, h4, p { margin: 0; }
 .bsx-dropdown:hover .bsx-dropdown-menu,
 .bsx-dropdown.is-open .bsx-dropdown-menu { display: block; }
 
+/* Satıra sığmayan menü bağlantıları: bsx.js sondan gizler, ok düğmesinin altındaki listede gösterir.
+   Script çalışınca (is-fit) taşma kırpılmaz ki açılır liste görünsün. */
+.bsx-nav [hidden] { display: none !important; }
+.bsx-nav.is-fit { overflow: visible; }
+.bsx-nav-more { flex: 0 0 auto; }
+.bsx-nav-more .bsx-dropdown-toggle { width: 32px; height: 32px; justify-content: center; border-radius: 6px; }
+.bsx-nav-more .bsx-dropdown-toggle:hover, .bsx-nav-more.is-open .bsx-dropdown-toggle { background: var(--bsx-line); }
+.bsx-nav-more .bsx-dropdown-menu { left: auto; right: 0; margin-top: 14px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.bsx-nav-more .bsx-dropdown-menu::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; }
+
 /* Mobil menü paneli */
 .bsx-mobile { display: none; background: #fff; border-top: 1px solid var(--bsx-line); }
 .bsx-mobile-in { display: flex; flex-direction: column; padding-top: 8px; padding-bottom: 16px; }

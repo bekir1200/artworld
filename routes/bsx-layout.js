@@ -81,12 +81,12 @@ function topbar(site) {
 
 function header(site, nav) {
   const items = (Array.isArray(nav) ? nav : []).filter((n) => n && n.label && url(n.href));
-  const inline = items.slice(0, 8);
-  const rest = items.slice(8);
-  const restHtml = rest.length
-    ? `<div class="bsx-dropdown" data-bsx-dropdown><button class="bsx-nav-link bsx-dropdown-toggle" type="button" aria-expanded="false" data-bsx-dropdown-toggle>Diğer <span aria-hidden="true">⌄</span></button><div class="bsx-dropdown-menu">${rest.map((n) => linkEl(n)).join('')}</div></div>`
+  // Tüm bağlantılar satıra basılır; sığmayanları bsx.js sondan gizleyip ok düğmesinin açtığı listeye taşır.
+  // Açılır liste aynı sırayla tüm öğeleri taşır, hangilerinin görüneceğini script belirler.
+  const moreHtml = items.length
+    ? `<div class="bsx-dropdown bsx-nav-more" data-bsx-dropdown data-bsx-more hidden><button class="bsx-nav-link bsx-dropdown-toggle" type="button" aria-expanded="false" aria-label="Diğer menü bağlantıları" title="Diğer" data-bsx-dropdown-toggle><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bsx-dropdown-menu">${items.map((n) => linkEl(n)).join('')}</div></div>`
     : '';
-  const navHtml = inline.map((n) => linkEl(n, 'bsx-nav-link')).join('') + restHtml;
+  const navHtml = items.map((n) => linkEl(n, 'bsx-nav-link')).join('') + moreHtml;
   const mobileHtml = items.map((n) => linkEl(n)).join('');
   // showAnnouncements açıkça false ise Resmi İlanlar butonu basılmaz (undefined ise basılır).
   const showAnn = !(site && site.showAnnouncements === false);
