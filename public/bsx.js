@@ -177,6 +177,8 @@
     if (!btn) return;
     function set(on) {
       document.body.classList.toggle('bsx-dark', on);
+      // Eski kabuklu sayfaların içerik stilleri koyu temayı body.dark ile çizer.
+      if (document.body.classList.contains('bsx-legacy')) document.body.classList.toggle('dark', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     var saved = null;

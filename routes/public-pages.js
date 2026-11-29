@@ -9,6 +9,7 @@ const publicModules = require('./public-modules');
 const { trackVisit } = require('./analytics');
 const settingsStore = require('./settings-store');
 const bsxInner = require('./bsx-inner');
+const bsxLayout = require('./bsx-layout');
 
 const publicDir = path.join(__dirname, '..', 'public');
 const siteUrl = (process.env.SITE_URL || 'http://localhost:3003').replace(/\/$/, '');
@@ -577,7 +578,41 @@ function decoratePublicHtml(html) {
   if (vars.length) out = out.replace('</head>', `<style id="site-theme">:root{${vars.join(';')}}</style></head>`);
   if (settings['theme.defaultDark'] === 'on') out = out.replace('<body>', '<body class="dark">');
   if (!out.includes('/site-modules.js')) out = out.replace('</body>', '<script src="/site-modules.js" defer></script></body>');
+  return withStandardChrome(out);
+}
+
+// Eski kabukla üretilen sayfalar (kurumsal, modül, arşiv, liste, 404, bülten) ana sayfadaki standart üst bilgi,
+// menü ve alt bilgiyle sunulur. Sayfa gövdesi ve stilleri aynen kalır; yalnız çerçeve BSX'e çevrilir.
+// Kabuk verisi (site, menü, altbilgi) servePublicPage başında tazelenir; henüz yoksa sayfa eski haliyle gider.
+const OLD_HEADER_PATTERN = /<header class="masthead shell">[\s\S]*?<\/header>\s*<div class="nav-wrap">[\s\S]*?<\/div>/;
+const OLD_FOOTER_PATTERN = /<footer class="corporate-footer">[\s\S]*?<\/footer>/;
+let standardShell = null;
+
+function withStandardChrome(html) {
+  if (!standardShell || !OLD_HEADER_PATTERN.test(html)) return html;
+  const { site, nav, footer } = standardShell;
+  let out = html.replace(OLD_HEADER_PATTERN, () => `<div id="top"></div>${bsxLayout.topbar(site)}${bsxLayout.header(site, nav)}`);
+  out = out.replace(OLD_FOOTER_PATTERN, () => bsxLayout.footer(site, footer));
+  // BSX temel stili başa eklenir ki sayfanın kendi stilleri (içerik) onun sıfırlamalarını ezsin; çerçeve bsx-* sınıflarıyla ayrışır.
+  const fonts = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">';
+  out = out.replace('<head>', `<head>${fonts}<link rel="stylesheet" href="/bsx-base.css">`);
+  // Sunucu varsayılanı koyu ise (body.dark) BSX teması da koyu başlar.
+  out = out.replace(/<body( class="([^"]*)")?>/, (m, attr, cls) => {
+    const classes = String(cls || '').split(/\s+/).filter(Boolean);
+    if (classes.includes('dark')) classes.push('bsx-dark');
+    return `<body class="${[...classes, 'bsx-legacy'].join(' ')}">`;
+  });
+  if (!out.includes('/bsx.js')) out = out.replace('</body>', '<script src="/bsx.js" defer></script></body>');
   return out;
+}
+
+async function refreshStandardShell() {
+  try {
+    standardShell = await innerShell();
+  } catch (error) {
+    console.error('Standart site çerçevesi yüklenemedi:', error.message);
+  }
 }
 
 function sendHtml(res, status, html, frameOptions = 'DENY') {
@@ -613,6 +648,7 @@ async function innerShell() {
 async function servePublicPage(req, res, pathname, url) {
   if (req.method !== 'GET') return false;
   await getSiteIdentity();
+  await refreshStandardShell();
   await settingsStore.getSettings();
   await publicModules.refreshFooterCache();
   // Sayfa görüntülemesi (çerezsiz, anonim). Dosya uzantılı istekler ve yönetim sayfaları sayılmaz.
