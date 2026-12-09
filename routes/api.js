@@ -8,11 +8,12 @@ const { allowAdEvent } = require('./ad-rate-limit');
 const { clientIp } = require('./client-ip');
 const { imageType, imageDimensions } = require('./media-utils');
 const { bodyMediaKeys } = require('./article-body');
+const { assertUsableFile } = require('./video-files');
 const newAdminModules = [
   require('./columns'), require('./galleries'), require('./videos'), require('./comments'), require('./polls'),
   require('./static-pages'), require('./footer-links'), require('./visitor-posts'), require('./bots'),
   require('./public-api'), require('./dashboard-widgets'), require('./announcements'), require('./horoscope-movies'),
-  require('./settings-ext'), require('./password-reset'), require('./people')
+  require('./settings-ext'), require('./password-reset'), require('./people'), require('./video-files')
 ];
 // Shared helpers handed to route modules that live outside this file (function declarations are hoisted).
 const moduleCtx = { sendGmail, gmailCredentials, gmailAccessToken, checkSameOrigin };
@@ -799,7 +800,8 @@ function validateArticle(input) {
     isBreaking: input.isBreaking === true, isInBriefing: input.isInBriefing !== false, isInLatest: input.isInLatest !== false,
     scheduledAt, sourceName: String(input.sourceName || '').trim(), sourceUrl: String(input.sourceUrl || '').trim(),
     seoTitle: String(input.seoTitle || '').trim(), seoDescription: String(input.seoDescription || '').trim(), status,
-    videoUrl, hideHeroTitle: input.hideHeroTitle === true };
+    videoUrl, hideHeroTitle: input.hideHeroTitle === true,
+    ...('videoFileId' in input ? { videoFileId: input.videoFileId } : {}) };
 }
 
 function articleSnapshot(article) {
@@ -945,6 +947,13 @@ async function articleList(user, url) {
 
 // Metindeki [görsel:...] satırlarının görselleri habere bağlanır; haber yayındayken herkese açılır (routes/media.js).
 // Editör olmayan yalnız kendi yüklediği görseli kullanabilir (kapak görseliyle aynı kural).
+// Haberin başında oynatılacak yüklenmiş video (YouTube bağlantısının yerine). Alan gelmezse dokunulmaz.
+async function setArticleVideoFile(client, user, articleId, input) {
+  if (!input || !('videoFileId' in input)) return;
+  const fileId = await assertUsableFile(user, input.videoFileId);
+  await client.query('UPDATE articles SET video_file_id = $2 WHERE id = $1', [articleId, fileId]);
+}
+
 async function syncBodyMedia(client, user, articleId, bodyText) {
   const keys = bodyMediaKeys(bodyText);
   await client.query('DELETE FROM article_body_media WHERE article_id = $1', [articleId]);
@@ -996,6 +1005,7 @@ async function createArticle(user, req) {
     );
     const article = created.rows[0];
     await syncBodyMedia(client, user, article.id, input.bodyText);
+    await setArticleVideoFile(client, user, article.id, input);
     if (categoryIds.length) await client.query('INSERT INTO article_categories (article_id, category_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING', [article.id, categoryIds]);
     for (const tag of input.tags) {
       const tagSlug = slugify(tag);
@@ -1038,9 +1048,11 @@ async function getArticle(user, articleId) {
             a.primary_category_id, a.cover_media_id, m.storage_key AS cover_storage_key, m.alt_text AS cover_alt_text,
             a.homepage_slider_slot, a.is_breaking, a.is_in_briefing, a.is_in_latest, a.scheduled_at,
             a.source_name, a.source_url, a.seo_title, a.seo_description, a.video_url, a.hide_hero_title,
+            a.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name,
             a.created_at, a.updated_at, a.published_at,
             u.display_name AS author_name, c.name AS category_name
        FROM articles a
+       LEFT JOIN video_files vf ON vf.id = a.video_file_id
        LEFT JOIN media_assets m ON m.id = a.cover_media_id
        LEFT JOIN users u ON u.id = a.author_id
        LEFT JOIN categories c ON c.id = a.primary_category_id
@@ -1150,6 +1162,7 @@ async function updateArticle(user, req, articleId) {
         validated.sourceName, validated.sourceUrl, validated.seoTitle, validated.seoDescription, validated.videoUrl, validated.hideHeroTitle]
     );
     await syncBodyMedia(client, user, articleId, validated.bodyText);
+    await setArticleVideoFile(client, user, articleId, input);
     await client.query('DELETE FROM article_categories WHERE article_id = $1', [articleId]);
     if (categoryIds.length) await client.query('INSERT INTO article_categories (article_id, category_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING', [articleId, categoryIds]);
     await client.query('DELETE FROM article_tags WHERE article_id = $1', [articleId]);

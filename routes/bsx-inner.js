@@ -2,6 +2,7 @@
 // Saf HTML üretir, veritabanına dokunmaz. Tüm metin esc() ile, tüm dış bağlantılar url() ile süzülür.
 const { youtubeId } = require('./youtube');
 const { paragraphWithImages } = require('./article-body');
+const { videoPlayerHtml } = require('./video-serve');
 const L = require('./bsx-layout');
 const { esc, url, img, card } = require('./bsx-kit');
 
@@ -152,8 +153,11 @@ function renderArticleMain(a, ad) {
   const coverImage = `<figure class="bsx-article-cover">${img(a.cover_url, a.cover_alt_text || headline)}`
     + `${a.cover_caption ? `<figcaption>${esc(a.cover_caption)}</figcaption>` : ''}</figure>`;
   // Haberde YouTube videosu varsa kapak görselinin yerine oynatıcı gösterilir.
+  // Yüklenmiş video dosyası YouTube'dan önce gelir; kapak görseli oynatıcının ön resmi olur.
   const videoId = youtubeId(a.video_url);
-  const cover = videoId
+  const cover = a.video_file_key
+    ? videoPlayerHtml(a.video_file_key, a.cover_url || (a.video_poster_key ? `/media/${a.video_poster_key}` : ''), `${headline} videosu`, 'bsx-article-video')
+    : videoId
     ? `<div class="bsx-article-video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(videoId)}" title="${esc(headline)} videosu" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
     : coverImage;
   const article = `<article class="bsx-article"><header>${catLink}`

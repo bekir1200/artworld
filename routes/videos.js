@@ -2,6 +2,7 @@ const pool = require('../db/pool');
 
 const ADMIN_ROLES = ['admin', 'editor_in_chief', 'editor'];
 const guard = require('./publish-guard');
+const { assertUsableFile } = require('./video-files');
 const VIDEO_STATUSES = ['draft', 'published', 'scheduled', 'archived'];
 const MAX_INT = 2147483647;
 
@@ -88,8 +89,9 @@ async function assertCategoryExists(categoryId) {
 async function fetchVideoById(id) {
   const { rows } = await pool.query(
     `SELECT v.id, v.title, v.slug, v.category_id, c.name AS category_name,
-            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count
-       FROM videos v
+            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count,
+            v.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name
+       FROM videos v LEFT JOIN video_files vf ON vf.id = v.video_file_id
        LEFT JOIN video_categories c ON c.id = v.category_id
       WHERE v.id = $1`,
     [id]
@@ -139,8 +141,9 @@ async function listVideos(res, status) {
   if (status) { params.push(status); where = 'WHERE v.status = $1'; }
   const { rows } = await pool.query(
     `SELECT v.id, v.title, v.slug, v.category_id, c.name AS category_name,
-            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count
-       FROM videos v
+            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count,
+            v.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name
+       FROM videos v LEFT JOIN video_files vf ON vf.id = v.video_file_id
        LEFT JOIN video_categories c ON c.id = v.category_id
        ${where}
       ORDER BY v.created_at DESC, v.id DESC`,
@@ -154,6 +157,7 @@ async function createVideo(user, req, res) {
   const title = cleanText(body.title, { max: 300, field: 'Başlık', required: true });
   const categoryId = cleanCategoryId(body.categoryId);
   const youtubeUrl = cleanUrl(body.youtubeUrl);
+  const videoFileId = await assertUsableFile(user, body.videoFileId);
   const description = cleanText(body.description, { max: 5000, field: 'Açıklama' }) || null;
   const status = body.status ? cleanStatus(body.status) : 'draft';
   guard.assertCanSetStatus(user, status);
@@ -162,10 +166,10 @@ async function createVideo(user, req, res) {
 
   const createdBy = user && user.id ? user.id : null;
   const { rows } = await pool.query(
-    `INSERT INTO videos (title, slug, category_id, youtube_url, description, status, publish_at, published_at, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $6 = 'published' THEN NOW() ELSE NULL END, $8)
+    `INSERT INTO videos (title, slug, category_id, youtube_url, description, status, publish_at, published_at, created_by, video_file_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $6 = 'published' THEN NOW() ELSE NULL END, $8, $9)
      RETURNING id`,
-    [title, slugify(title), categoryId, youtubeUrl, description, status, publishAt, createdBy]
+    [title, slugify(title), categoryId, youtubeUrl, description, status, publishAt, createdBy, videoFileId]
   );
   sendJson(res, 201, { video: await fetchVideoById(rows[0].id) });
 }
@@ -192,6 +196,7 @@ async function updateVideo(user, id, req, res) {
     add('category_id', categoryId);
   }
   if ('youtubeUrl' in body) add('youtube_url', cleanUrl(body.youtubeUrl));
+  if ('videoFileId' in body) add('video_file_id', await assertUsableFile(user, body.videoFileId));
   if ('description' in body) add('description', cleanText(body.description, { max: 5000, field: 'Açıklama' }) || null);
   if ('status' in body) {
     const status = cleanStatus(body.status);

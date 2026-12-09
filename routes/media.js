@@ -30,6 +30,10 @@ async function serveMedia(req, res, pathname) {
              OR EXISTS (SELECT 1 FROM movies mv WHERE mv.poster_url = '/media/' || m.storage_key AND mv.status = 'published')
              -- Köşe yazarı ve programcı fotoğrafları (ana sayfa, yazarlar sayfası).
              OR EXISTS (SELECT 1 FROM columnists cs WHERE cs.photo_media_id = m.id AND cs.is_active)
+             -- Yayındaki video ya da haberde kullanılan yüklenmiş videonun küçük resmi.
+             OR EXISTS (SELECT 1 FROM video_files vf WHERE vf.poster_media_id = m.id AND (
+                          EXISTS (SELECT 1 FROM videos v WHERE v.video_file_id = vf.id AND v.status = 'published')
+                          OR EXISTS (SELECT 1 FROM articles a WHERE a.video_file_id = vf.id AND a.status = 'published' AND a.published_at <= NOW())))
              -- Yayındaki haberin metnine eklenmiş görseller.
              OR EXISTS (SELECT 1 FROM article_body_media abm JOIN articles a ON a.id = abm.article_id
                          WHERE abm.media_id = m.id AND a.status = 'published' AND a.published_at <= NOW())

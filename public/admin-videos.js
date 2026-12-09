@@ -106,6 +106,10 @@
           <label>YouTube URL
             <input name="youtubeUrl" type="url" maxlength="2000" placeholder="https://www.youtube.com/watch?v=...">
           </label>
+          <div class="form-wide vid-file-field" style="grid-column:1/-1">
+            <span>ya da video dosyası yükleyin <small class="form-help">MP4, WebM veya MOV, en fazla 150 MB. Dosya yüklenirse YouTube bağlantısı gerekmez.</small></span>
+            <div id="vid-file-upload"></div>
+          </div>
           <label>Durum
             <select name="status" id="vid-status-select">
               <option value="draft">Taslak</option>
@@ -202,7 +206,7 @@
         <div class="table-row">
           <span class="status-dot ${STATUS_DOT[status] || 'draft'}"></span>
           <span>${esc(v.title)}${schedule ? `<br>${schedule}` : ''}</span>
-          <small>${esc(v.category_name || 'Kategorisiz')} · ${esc(Number(v.views_count || 0).toLocaleString('tr-TR'))} görüntülenme</small>
+          <small>${esc(v.category_name || 'Kategorisiz')} · ${v.video_file_id ? 'Yüklenen dosya' : 'YouTube'} · ${esc(Number(v.views_count || 0).toLocaleString('tr-TR'))} görüntülenme</small>
           ${pill}
           <button class="secondary-action" type="button" data-delete-id="${esc(v.id)}" data-title="${esc(v.title)}">Sil</button>
         </div>
@@ -289,6 +293,10 @@
       }
     });
 
+    // Video dosyası yükleyici (public/admin-video-upload.js).
+    const uploadBox = document.getElementById('vid-file-upload');
+    const videoUpload = uploadBox && window.ArtworldVideoUpload ? window.ArtworldVideoUpload.mount(uploadBox) : null;
+
     videoForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (busy) return;
@@ -296,10 +304,13 @@
       const title = f.title.value.trim();
       if (!title) { setFeedback(videoFeedback, 'Başlık zorunludur.'); return; }
       const youtubeUrl = f.youtubeUrl.value.trim();
+      const uploaded = videoUpload ? videoUpload.value() : null;
+      if (!youtubeUrl && !uploaded) { setFeedback(videoFeedback, 'YouTube bağlantısı girin ya da video dosyası yükleyin.'); return; }
       const payload = {
         title,
         categoryId: f.categoryId.value || null,
         youtubeUrl: youtubeUrl || null,
+        videoFileId: uploaded ? uploaded.id : null,
         description: f.description.value.trim() || null,
         status: f.status.value
       };
@@ -312,6 +323,7 @@
       try {
         await api(API, { method: 'POST', body: payload });
         videoForm.reset();
+        if (videoUpload) videoUpload.clear();
         syncSchedule();
         setFeedback(videoFeedback, 'Video kaydedildi.');
         await loadAll();

@@ -436,3 +436,4 @@ body.bsx-dark .pagination-current { background: var(--bsx-red); border-color: va
 .bsx-article-body .article-inline-image { margin: 20px 0; }
 .bsx-article-body .article-inline-image img { display: block; width: 100%; margin: 0; }
 .bsx-article-body .article-inline-image figcaption { margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--bsx-muted); }
+.bsx-article-video video{position:absolute;inset:0;width:100%;height:100%;background:#000}

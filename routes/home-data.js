@@ -513,17 +513,19 @@ async function loadPhotos() {
 
 async function loadVideos() {
   const { rows } = await pool.query(`
-    SELECT title, slug, youtube_url
-      FROM videos
-     WHERE status = 'published' AND slug IS NOT NULL
-     ORDER BY COALESCE(published_at, created_at) DESC, id DESC
+    SELECT v.title, v.slug, v.youtube_url, pm.storage_key AS poster_key
+      FROM videos v
+      LEFT JOIN video_files vf ON vf.id = v.video_file_id AND vf.is_complete
+      LEFT JOIN media_assets pm ON pm.id = vf.poster_media_id
+     WHERE v.status = 'published' AND v.slug IS NOT NULL
+     ORDER BY COALESCE(v.published_at, v.created_at) DESC, v.id DESC
      LIMIT 6`);
   return rows.map((row) => {
     const id = youtubeId(row.youtube_url);
     return {
       title: row.title,
       href: `/video/${encodeURIComponent(row.slug)}`,
-      image: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+      image: row.poster_key ? `/media/${row.poster_key}` : (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null)
     };
   });
 }

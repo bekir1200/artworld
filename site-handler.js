@@ -4,6 +4,7 @@ const path = require('node:path');
 const { handleApi, isAuthenticated } = require('./routes/api');
 const { servePublicPage, sendNotFound } = require('./routes/public-pages');
 const { serveMedia } = require('./routes/media');
+const { serveVideoFile } = require('./routes/video-serve');
 const { cspHeaders } = require('./routes/security-headers');
 const { runScheduledTasks, publishDueContentThrottled } = require('./routes/scheduled-tasks');
 
@@ -101,6 +102,7 @@ async function handleRequest(req, res) {
     let pathname;
     try { pathname = decodeURIComponent(requestUrl.pathname); } catch { return sendText(res, 400, 'Adres biçimi geçersiz.'); }
     if (await serveMedia(req, res, pathname)) return;
+    if (await serveVideoFile(req, res, pathname, isAuthenticated)) return;
     // Zamanı gelmiş planlı haber/içerik varsa sayfa çizilmeden önce yayına alınır (dakikada en fazla bir kontrol).
     await publishDueContentThrottled();
     if (await servePublicPage(req, res, pathname, requestUrl)) return;

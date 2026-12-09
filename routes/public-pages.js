@@ -892,16 +892,19 @@ async function servePublicPage(req, res, pathname, url) {
     const { rows } = await pool.query(
       `UPDATE articles SET views_count = views_count + 1
         WHERE slug = $1 AND status = 'published' AND published_at <= NOW()
-        RETURNING id, slug, headline, standfirst, body, seo_description, published_at, updated_at, primary_category_id, author_id, cover_media_id, video_url`, [slug]
+        RETURNING id, slug, headline, standfirst, body, seo_description, published_at, updated_at, primary_category_id, author_id, cover_media_id, video_url, video_file_id`, [slug]
     );
     const article = rows[0];
     if (!article) { sendNotFound(res, { title: 'Haber bulunamadı', message: 'Bu haber kaldırılmış ya da adresi değişmiş olabilir.' }); return true; }
     const layout = siteStructure.defaults.article;
     const [{ rows: taxonomy }, { rows: related }, { rows: popular }] = await Promise.all([
       pool.query(`SELECT c.name AS category_name, c.slug AS category_slug, u.display_name AS author_name,
-                         m.storage_key AS cover_storage_key, m.alt_text AS cover_alt_text, m.caption AS cover_caption
+                         m.storage_key AS cover_storage_key, m.alt_text AS cover_alt_text, m.caption AS cover_caption,
+                         vf.storage_key AS video_file_key, pv.storage_key AS video_poster_key
                     FROM articles a LEFT JOIN categories c ON c.id = a.primary_category_id LEFT JOIN users u ON u.id = a.author_id
-                    LEFT JOIN media_assets m ON m.id = a.cover_media_id WHERE a.id = $1`, [article.id]),
+                    LEFT JOIN media_assets m ON m.id = a.cover_media_id
+                    LEFT JOIN video_files vf ON vf.id = a.video_file_id AND vf.is_complete
+                    LEFT JOIN media_assets pv ON pv.id = vf.poster_media_id WHERE a.id = $1`, [article.id]),
       pool.query(`SELECT a.slug, a.headline, c.name AS category_name
                     FROM articles a LEFT JOIN categories c ON c.id = a.primary_category_id
                    WHERE a.status = 'published' AND a.primary_category_id = $1 AND a.id <> $2

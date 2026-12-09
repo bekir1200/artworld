@@ -7,6 +7,7 @@
 const { loadLeague, loadTurkishEurope, leagueList } = require('./football');
 const footballHtml = require('./football-html');
 const { youtubeId } = require('./youtube');
+const { videoPlayerHtml } = require('./video-serve');
 const pool = require('../db/pool');
 
 const NOT_FOUND = Symbol('not-found');
@@ -276,15 +277,18 @@ async function galleryDetail(slug) {
 
 async function listVideos() {
   const { rows } = await pool.query(`
-    SELECT v.title, COALESCE(v.slug, v.id::text) AS slug, v.youtube_url, c.name AS category_name
+    SELECT v.title, COALESCE(v.slug, v.id::text) AS slug, v.youtube_url, c.name AS category_name, pm.storage_key AS poster_key
       FROM videos v
       LEFT JOIN video_categories c ON c.id = v.category_id
+      LEFT JOIN video_files vf ON vf.id = v.video_file_id AND vf.is_complete
+      LEFT JOIN media_assets pm ON pm.id = vf.poster_media_id
      WHERE v.status = 'published'
      ORDER BY v.created_at DESC, v.id DESC`);
 
   const cards = rows.map((row) => {
     const id = youtubeId(row.youtube_url);
-    const thumb = id ? `<img src="https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg" alt="${esc(row.title)}" loading="lazy">` : '';
+    const thumbSrc = row.poster_key ? `/media/${row.poster_key}` : (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '');
+    const thumb = thumbSrc ? `<img src="${esc(thumbSrc)}" alt="${esc(row.title)}" loading="lazy">` : '';
     const kicker = row.category_name ? `<small>${esc(row.category_name)}</small>` : '';
     return `<article class="video-card"><a href="${esc(hrefFor('/video/', row.slug))}">${thumb}<span class="play" aria-hidden="true">▶</span>${kicker}<h2>${esc(row.title)}</h2></a></article>`;
   });
@@ -307,17 +311,23 @@ async function videoDetail(slug) {
     WITH hit AS (
       UPDATE videos SET views_count = views_count + 1
        WHERE id = (SELECT id FROM videos WHERE status = 'published' AND COALESCE(slug, id::text) = $1 LIMIT 1)
-       RETURNING id, title, youtube_url, description, category_id, views_count
+       RETURNING id, title, youtube_url, description, category_id, views_count, video_file_id
     )
-    SELECT hit.title, hit.youtube_url, hit.description, hit.views_count, c.name AS category_name
+    SELECT hit.title, hit.youtube_url, hit.description, hit.views_count, c.name AS category_name,
+           vf.storage_key AS file_key, pm.storage_key AS poster_key
       FROM hit
-      LEFT JOIN video_categories c ON c.id = hit.category_id`, [slug]);
+      LEFT JOIN video_categories c ON c.id = hit.category_id
+      LEFT JOIN video_files vf ON vf.id = hit.video_file_id AND vf.is_complete
+      LEFT JOIN media_assets pm ON pm.id = vf.poster_media_id`, [slug]);
   const row = rows[0];
   if (!row) return notFoundPage();
 
   const id = youtubeId(row.youtube_url);
   let player = '';
-  if (id) {
+  // Yüklenmiş video dosyası varsa o oynatılır; yoksa YouTube.
+  if (row.file_key) {
+    player = videoPlayerHtml(row.file_key, row.poster_key ? `/media/${row.poster_key}` : '', row.title);
+  } else if (id) {
     player = `<div class="video-embed"><iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}" title="${esc(row.title)}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
   } else {
     const link = cleanUrl(row.youtube_url);

@@ -1190,10 +1190,17 @@ function setupArticleDialog(categories) {
   for (const category of categories) {
     const option = document.createElement('option'); option.value = category.id; option.textContent = category.name; extraCategorySelect.append(option);
   }
+  // Haber başı video dosyası (public/admin-video-upload.js defer yüklenir; ilk kullanımda bağlanır).
+  let articleVideo = null;
+  const videoUploader = () => {
+    if (!articleVideo && window.ArtworldVideoUpload && $('#article-video-upload')) articleVideo = window.ArtworldVideoUpload.mount($('#article-video-upload'));
+    return articleVideo;
+  };
   const openButton = $('.admin-content[data-panel="haber"] .primary-action');
   openButton?.addEventListener('click', () => {
     error.textContent = '';
     form.reset();
+    videoUploader()?.clear();
     delete form.dataset.articleId;
     heading.textContent = 'Haber taslağı';
     history.hidden = true;
@@ -1225,6 +1232,8 @@ function setupArticleDialog(categories) {
       form.elements.isBreaking.checked = Boolean(article.is_breaking);
       form.elements.hideHeroTitle.checked = Boolean(article.hide_hero_title);
       form.elements.videoUrl.value = article.video_url || '';
+      const uploader = videoUploader();
+      if (uploader) uploader.set(article.video_file_id ? { id: article.video_file_id, url: `/video-dosya/${article.video_file_key}`, name: article.video_file_name } : null);
       form.elements.isInBriefing.checked = article.is_in_briefing !== false;
       form.elements.isInLatest.checked = article.is_in_latest !== false;
       form.elements.scheduledAt.value = article.scheduled_at ? new Date(article.scheduled_at).toISOString().slice(0, 16) : '';
@@ -1369,6 +1378,7 @@ function setupArticleDialog(categories) {
           tags: form.elements.tags.value, coverMediaId: coverIdInput.value || null, coverAltText: form.elements.coverAltText.value,
           homepageSliderSlot: form.elements.homepageSliderSlot.value, isBreaking: form.elements.isBreaking.checked,
           hideHeroTitle: form.elements.hideHeroTitle.checked, videoUrl: form.elements.videoUrl.value.trim(),
+          ...(articleVideo ? { videoFileId: articleVideo.value()?.id || null } : {}),
           isInBriefing: form.elements.isInBriefing.checked, isInLatest: form.elements.isInLatest.checked,
           scheduledAt: form.elements.scheduledAt.value || null, sourceName: form.elements.sourceName.value,
           sourceUrl: form.elements.sourceUrl.value, seoTitle: form.elements.seoTitle.value,
