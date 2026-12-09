@@ -67,7 +67,6 @@ function head(title, description) {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/bsx-base.css">
 <link rel="stylesheet" href="/bsx-sections-1.css">
 <link rel="stylesheet" href="/bsx-sections-2.css">
@@ -121,7 +120,7 @@ function popup(adHtml, hours) {
 }
 
 function scripts() {
-  return `<script src="/bsx.js" defer></script><script src="/site-modules.js" defer></script></body></html>`;
+  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/bsx.js" defer></script><script src="/site-modules.js" defer></script></body></html>`;
 }
 
 module.exports = { head, topbar, header, footer, popup, scripts };

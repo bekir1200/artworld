@@ -6,7 +6,49 @@ const { isAuthenticated } = require('./api');
 const mediaDir = path.join(__dirname, '..', 'storage', 'media');
 const mimeTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
-async function serveMedia(req, res, pathname) {
+// Küçültülmüş kopyalar: /media/<anahtar>?w=320. Yalnız bu genişlikler üretilir (rastgele genişlikle depo şişirilmesin).
+const VARIANT_WIDTHS = new Set([160, 320, 480, 640, 960, 1280]);
+const pendingVariants = new Map();
+let sharpModule;
+function loadSharp() {
+  if (sharpModule === undefined) {
+    try { sharpModule = require('sharp'); } catch { sharpModule = null; }
+  }
+  return sharpModule;
+}
+
+async function readOriginal(media) {
+  if (Buffer.isBuffer(media.content)) return media.content;
+  return fs.promises.readFile(path.join(mediaDir, media.storage_key));
+}
+
+// Kopya veritabanında yoksa üretilip yazılır; aynı anda gelen istekler tek üretimi bekler.
+async function getVariant(media, width) {
+  const cached = await pool.query('SELECT mime_type, content FROM media_variants WHERE media_id = $1 AND width = $2', [media.id, width]);
+  if (cached.rowCount) return cached.rows[0];
+  const key = `${media.id}:${width}`;
+  if (!pendingVariants.has(key)) {
+    pendingVariants.set(key, (async () => {
+      const sharp = loadSharp();
+      if (!sharp) return null;
+      const original = await readOriginal(media);
+      const content = await sharp(original, { limitInputPixels: 40_000_000 })
+        .rotate()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 72, effort: 4 })
+        .toBuffer();
+      // Küçültme daha büyük dosya verdiyse (zaten küçük/sıkıştırılmış görsel) orijinal kullanılır.
+      if (content.length >= original.length) return null;
+      await pool.query(
+        `INSERT INTO media_variants (media_id, width, mime_type, content) VALUES ($1, $2, 'image/webp', $3)
+         ON CONFLICT (media_id, width) DO NOTHING`, [media.id, width, content]);
+      return { mime_type: 'image/webp', content };
+    })().finally(() => pendingVariants.delete(key)));
+  }
+  return pendingVariants.get(key);
+}
+
+async function serveMedia(req, res, pathname, searchParams) {
   if (!pathname.startsWith('/media/')) return false;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' });
@@ -22,7 +64,7 @@ async function serveMedia(req, res, pathname) {
   }
 
   const { rows } = await pool.query(
-    `SELECT m.storage_key, m.mime_type, m.byte_size, m.content,
+    `SELECT m.id, m.width, m.storage_key, m.mime_type, m.byte_size, m.content,
             (EXISTS (SELECT 1 FROM articles a WHERE a.cover_media_id = m.id AND a.status = 'published' AND a.published_at <= NOW())
              OR EXISTS (SELECT 1 FROM ad_creatives cr JOIN ad_campaigns c ON c.id = cr.campaign_id
                          WHERE cr.media_id = m.id AND cr.status = 'approved' AND c.status = 'active')
@@ -54,6 +96,25 @@ async function serveMedia(req, res, pathname) {
 
   const filePath = path.join(mediaDir, media.storage_key);
   const cacheControl = media.is_public ? 'public, max-age=31536000, immutable' : 'private, no-store';
+
+  const width = Number(searchParams?.get('w'));
+  if (VARIANT_WIDTHS.has(width) && media.mime_type !== 'image/gif' && !(Number(media.width) > 0 && width >= Number(media.width))) {
+    let variant = null;
+    try { variant = await getVariant(media, width); }
+    catch (error) { console.error('[media] küçültülmüş görsel üretilemedi:', media.storage_key, error.message); }
+    if (variant) {
+      res.writeHead(200, {
+        'Content-Type': variant.mime_type,
+        'Content-Length': variant.content.length,
+        'Cache-Control': cacheControl,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cross-Origin-Resource-Policy': 'same-site'
+      });
+      res.end(req.method === 'HEAD' ? undefined : variant.content);
+      return true;
+    }
+  }
   // Yeni yüklenen görseller veritabanında (content); eski görseller disk klasöründe durur.
   const inDatabase = Buffer.isBuffer(media.content);
   if (!inDatabase) {

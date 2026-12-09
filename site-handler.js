@@ -1,6 +1,7 @@
 require('./config/env');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { handleApi, isAuthenticated } = require('./routes/api');
 const { servePublicPage, sendNotFound } = require('./routes/public-pages');
 const { serveMedia } = require('./routes/media');
@@ -58,6 +59,14 @@ async function serveStatic(req, res, pathname) {
 
   const file = path.resolve(publicDir, requested);
   if (!file.startsWith(publicDir + path.sep)) return sendText(res, 403, 'Erişim reddedildi.');
+  // CSS/JS/görsel dosyaları için ETag: tarayıcı her ziyarette dosyayı yeniden indirmez, değişmediyse 304 alır.
+  const stat = await fs.promises.stat(file).catch(() => null);
+  const etag = stat && stat.isFile() ? `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"` : '';
+  const cacheable = !pathname.startsWith('/yonetim') && !pathname.startsWith('/giris') && path.extname(file) !== '.html';
+  if (etag && cacheable && req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+    return res.end();
+  }
   fs.readFile(file, (error, data) => {
     if (error) {
       // Dosya istekleri (.css, .png …) düz metin; sayfa adresleri site iskeletli bulunamadı sayfası alır.
@@ -67,6 +76,7 @@ async function serveStatic(req, res, pathname) {
     res.writeHead(200, {
       'Content-Type': contentTypes[path.extname(file)] || 'application/octet-stream',
       'Cache-Control': pathname.startsWith('/yonetim') || pathname.startsWith('/giris') ? 'no-store' : 'no-cache',
+      ...(etag && cacheable ? { ETag: etag } : {}),
       'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
       ...(path.extname(file) === '.html' ? cspHeaders('DENY') : {})
     });
@@ -92,16 +102,59 @@ function restoreVercelPath(req) {
   req.url = `/${original}${url.search}`;
 }
 
+// Metin yanıtları (HTML, CSS, JS, JSON, SVG) sıkıştırılır. Vercel bunu kendisi yaptığı için yalnız kendi sunucumuzda açık.
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript|xml|rss\+xml|manifest\+json)|image\/svg\+xml)/i;
+function enableCompression(req, res) {
+  if (process.env.VERCEL || req.method === 'HEAD') return;
+  const accept = String(req.headers['accept-encoding'] || '');
+  const encoding = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : '';
+  if (!encoding) return;
+  const originalWriteHead = res.writeHead;
+  const originalWrite = res.write;
+  const originalEnd = res.end;
+  let stream = null;
+  res.writeHead = function writeHead(status, ...rest) {
+    const headers = rest.find((item) => item && typeof item === 'object' && !Array.isArray(item)) || {};
+    for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
+    const type = String(res.getHeader('content-type') || '');
+    if (status === 200 && COMPRESSIBLE.test(type) && !res.getHeader('content-encoding')) {
+      res.removeHeader('content-length');
+      res.setHeader('Content-Encoding', encoding);
+      res.setHeader('Vary', 'Accept-Encoding');
+      stream = encoding === 'br'
+        ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+        : zlib.createGzip({ level: 6 });
+      stream.on('data', (chunk) => originalWrite.call(res, chunk));
+      stream.on('end', () => originalEnd.call(res));
+      stream.on('error', () => res.destroy());
+    }
+    return originalWriteHead.call(res, status);
+  };
+  res.write = function write(chunk, ...rest) {
+    if (!res.headersSent) res.writeHead(res.statusCode || 200);
+    return stream ? stream.write(chunk, ...rest.filter((item) => typeof item === 'string')) : originalWrite.call(res, chunk, ...rest);
+  };
+  res.end = function end(chunk, ...rest) {
+    if (typeof chunk === 'function') { rest.unshift(chunk); chunk = undefined; }
+    if (!res.headersSent) res.writeHead(res.statusCode || 200);
+    if (!stream) return originalEnd.call(res, chunk, ...rest);
+    if (chunk !== undefined && chunk !== null) stream.end(chunk);
+    else stream.end();
+    return res;
+  };
+}
+
 async function handleRequest(req, res) {
   try {
     restoreVercelPath(req);
+    enableCompression(req, res);
     const requestUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     if (requestUrl.pathname === '/api/cron/run') return await handleCron(req, res);
     if (requestUrl.pathname.startsWith('/api/')) return await handleApi(req, res, requestUrl.pathname, requestUrl);
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Bu istek yöntemi desteklenmiyor.');
     let pathname;
     try { pathname = decodeURIComponent(requestUrl.pathname); } catch { return sendText(res, 400, 'Adres biçimi geçersiz.'); }
-    if (await serveMedia(req, res, pathname)) return;
+    if (await serveMedia(req, res, pathname, requestUrl.searchParams)) return;
     if (await serveVideoFile(req, res, pathname, isAuthenticated)) return;
     // Zamanı gelmiş planlı haber/içerik varsa sayfa çizilmeden önce yayına alınır (dakikada en fazla bir kontrol).
     await publishDueContentThrottled();

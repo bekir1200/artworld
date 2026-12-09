@@ -150,7 +150,7 @@ function renderArticleMain(a, ad) {
       : `<span class="bsx-article-cat">${esc(a.category_name)}</span>`)
     : '';
   const summary = a.standfirst ? `<p class="bsx-article-summary">${esc(a.standfirst)}</p>` : '';
-  const coverImage = `<figure class="bsx-article-cover">${img(a.cover_url, a.cover_alt_text || headline)}`
+  const coverImage = `<figure class="bsx-article-cover">${img(a.cover_url, a.cover_alt_text || headline, '', '(max-width: 900px) 100vw, 860px').replace('loading="lazy"', 'loading="eager" fetchpriority="high"')}`
     + `${a.cover_caption ? `<figcaption>${esc(a.cover_caption)}</figcaption>` : ''}</figure>`;
   // Haberde YouTube videosu varsa kapak görselinin yerine oynatıcı gösterilir.
   // Yüklenmiş video dosyası YouTube'dan önce gelir; kapak görseli oynatıcının ön resmi olur.

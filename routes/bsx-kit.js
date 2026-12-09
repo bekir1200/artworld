@@ -24,10 +24,31 @@ function noimg(cls = '') {
   return `<span class="bsx-noimg${cls ? ` ${esc(cls)}` : ''}">${NOIMG_SVG}</span>`;
 }
 
-function img(src, alt = '', cls = '') {
+// Görselin ekrandaki genişliğine göre tarayıcının seçeceği boyut (sizes). Ölçüler ana sayfada ölçüldü.
+const IMG_SIZES = {
+  'bsx-hero-pic': '(max-width: 680px) 100vw, 600px',
+  'bsx-feat-pic': '(max-width: 680px) 100vw, 820px',
+  'bsx-hitem-pic': '150px',
+  'bsx-gb-img': '150px',
+  'bsx-mv-pic': '200px',
+  'bsx-prog-img': '140px',
+  'bsx-columnist-img': '96px'
+};
+const DEFAULT_SIZES = '(max-width: 680px) 100vw, 400px';
+const MEDIA_RE = /^\/media\/[a-f0-9]{40}\.(?:jpg|png|webp)$/;
+const SRCSET_WIDTHS = [160, 320, 480, 640, 960, 1280];
+
+// /media/ görselleri küçültülmüş WebP kopyalarla (srcset) verilir; dış adresler olduğu gibi kalır.
+function img(src, alt = '', cls = '', sizes = '') {
   const safe = url(src);
   if (!safe) return noimg(cls);
-  return `<img${cls ? ` class="${esc(cls)}"` : ''} src="${esc(safe)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+  const classAttr = cls ? ` class="${esc(cls)}"` : '';
+  if (MEDIA_RE.test(safe)) {
+    const srcset = SRCSET_WIDTHS.map((w) => `${safe}?w=${w} ${w}w`).join(', ');
+    const sz = sizes || IMG_SIZES[cls] || DEFAULT_SIZES;
+    return `<img${classAttr} src="${esc(safe)}?w=640" srcset="${esc(srcset)}" sizes="${esc(sz)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+  }
+  return `<img${classAttr} src="${esc(safe)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 }
 
 // Standart dikey haber kartı (.bsx-card). opts: { size:'md'|'sm', badge:true, summary:false, cls:'' }
