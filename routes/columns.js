@@ -66,7 +66,17 @@ function statusFilter(url){
   return raw;
 }
 
-const LIST_COLUMNS = 'id, title, author_name, status, publish_at, published_at, created_at';
+const LIST_COLUMNS = 'id, title, author_name, columnist_id, status, publish_at, published_at, created_at';
+
+// Yazar profili seçildiyse makalenin görünen yazar adı profilden gelir.
+async function resolveAuthor(data){
+  if (data.columnistId === undefined || data.columnistId === null || data.columnistId === '') return null;
+  const id = Number(data.columnistId);
+  if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'Yazar seçimi geçersiz.');
+  const { rows } = await pool.query('SELECT id, name FROM columnists WHERE id = $1', [id]);
+  if (!rows[0]) throw httpError(400, 'Seçilen yazar bulunamadı.');
+  return rows[0];
+}
 
 async function listColumns(res, status){
   const params = [];
@@ -82,7 +92,13 @@ async function listColumns(res, status){
 async function createColumn(user, req, res){
   const data = await readJson(req);
   const title = textField(data.title, 'Başlık', TITLE_MAX, true);
-  const authorName = textField(data.authorName, 'Yazar adı', AUTHOR_MAX, true);
+  let columnist = await resolveAuthor(data);
+  const authorName = columnist ? columnist.name : textField(data.authorName, 'Yazar adı', AUTHOR_MAX, true);
+  // Elle yazılan ad bir profille aynıysa makale o profile bağlanır (fotoğrafı ana sayfada görünsün).
+  if (!columnist) {
+    const { rows: same } = await pool.query('SELECT id, name FROM columnists WHERE lower(name) = lower($1) LIMIT 1', [authorName]);
+    columnist = same[0] || null;
+  }
   const summary = textField(data.summary, 'Özet', SUMMARY_MAX, false);
   const body = textField(data.body, 'İçerik', BODY_MAX, false);
   const status = normalizeStatus(data.status);
@@ -91,10 +107,10 @@ async function createColumn(user, req, res){
   const slug = slugify(title);
 
   const { rows } = await pool.query(
-    `INSERT INTO columns (title, slug, author_name, summary, body, status, published_at, publish_at, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'published' THEN NOW() ELSE NULL END, $7, $8)
-     RETURNING id, title, slug, author_name, summary, body, status, publish_at, published_at, created_at, updated_at`,
-    [title, slug, authorName, summary || null, body || null, status, publishAt, user && user.id != null ? user.id : null]
+    `INSERT INTO columns (title, slug, author_name, summary, body, status, published_at, publish_at, created_by, columnist_id)
+     VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 = 'published' THEN NOW() ELSE NULL END, $7, $8, $9)
+     RETURNING id, title, slug, author_name, columnist_id, summary, body, status, publish_at, published_at, created_at, updated_at`,
+    [title, slug, authorName, summary || null, body || null, status, publishAt, user && user.id != null ? user.id : null, columnist ? columnist.id : null]
   );
   sendJson(res, 201, { column: rows[0] });
 }
@@ -112,7 +128,11 @@ async function updateColumn(user, req, res, id){
     add('title = ?', title);
     add('slug = ?', slugify(title));
   }
-  if (data.authorName !== undefined) {
+  const columnist = await resolveAuthor(data);
+  if (columnist) {
+    add('columnist_id = ?', columnist.id);
+    add('author_name = ?', columnist.name);
+  } else if (data.authorName !== undefined) {
     add('author_name = ?', textField(data.authorName, 'Yazar adı', AUTHOR_MAX, true));
   }
   if (data.summary !== undefined) {

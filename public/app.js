@@ -320,9 +320,9 @@ async function initializeAdminPanel() {
 
 function applyDashboardPermissions(role) {
   const access = {
-    admin: ['genel', 'haber', 'reklam', 'crm', 'kullanicilar', 'ayarlar', 'site-kimligi', 'aktivite', 'sayfa', 'sayfalar', 'makaleler', 'galeriler', 'videolar', 'yorumlar', 'footer-linkleri', 'botlar', 'anketler', 'ziyaretci-haberleri', 'resmi-ilanlar', 'burc-film', 'hakkimizda-ayarlari', 'modul-ayarlari', 'tema-ayarlari', 'cron-ayarlari', 'sosyal-medya'],
-    editor_in_chief: ['genel', 'haber', 'makaleler', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'burc-film'],
-    editor: ['genel', 'haber', 'makaleler', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'burc-film'],
+    admin: ['genel', 'haber', 'reklam', 'crm', 'kullanicilar', 'ayarlar', 'site-kimligi', 'aktivite', 'sayfa', 'sayfalar', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'footer-linkleri', 'botlar', 'anketler', 'ziyaretci-haberleri', 'resmi-ilanlar', 'burc-film', 'hakkimizda-ayarlari', 'modul-ayarlari', 'tema-ayarlari', 'cron-ayarlari', 'sosyal-medya'],
+    editor_in_chief: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'burc-film'],
+    editor: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'burc-film'],
     reporter: ['genel', 'haber'],
     ad_sales: ['genel', 'reklam'],
     crm_manager: ['genel', 'crm']

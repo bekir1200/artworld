@@ -76,7 +76,31 @@
     const feedbackNode = el('p', { className:'form-feedback', id:'columns-feedback', role:'status' });
     const form = el('form', { className:'admin-form-grid', id:'columns-form' });
     const titleInput = el('input', { name:'title', required:'required', maxlength:'200' });
-    const authorInput = el('input', { name:'authorName', required:'required', maxlength:'200' });
+    // Yazar, Köşe Yazarları bölümündeki profillerden seçilir (fotoğrafı ana sayfada görünür);
+    // listede yoksa "Diğer" ile yalnız ad yazılabilir.
+    const authorSelect = el('select', { name:'columnistId' }, [el('option', { value:'', text:'Yazar seçin' })]);
+    const authorInput = el('input', { name:'authorName', maxlength:'200', placeholder:'Yazar adı' });
+    const authorOther = el('label', { className:'columns-author-other' }, [document.createTextNode('Yazar adı (listede yoksa)'), authorInput]);
+    authorOther.hidden = true;
+    authorSelect.addEventListener('change', () => { authorOther.hidden = authorSelect.value !== 'other'; });
+    async function loadAuthors(){
+      try {
+        const data = await request('/api/admin/columnists');
+        const current = authorSelect.value;
+        authorSelect.textContent = '';
+        authorSelect.appendChild(el('option', { value:'', text:'Yazar seçin' }));
+        (data.items || []).filter(item => item.is_active).forEach(item => authorSelect.appendChild(el('option', { value:String(item.id), text:item.name })));
+        authorSelect.appendChild(el('option', { value:'other', text:'Diğer (listede yok)' }));
+        authorSelect.value = [...authorSelect.options].some(o => o.value === current) ? current : '';
+      } catch (_) {
+        authorSelect.textContent = '';
+        authorSelect.appendChild(el('option', { value:'other', text:'Yazar adını yazın' }));
+        authorSelect.value = 'other';
+        authorOther.hidden = false;
+      }
+    }
+    loadAuthors();
+    document.addEventListener('people:changed', loadAuthors);
     const summaryInput = el('textarea', { name:'summary', rows:'2', maxlength:'1000' });
     const bodyInput = el('textarea', { name:'body', rows:'10', maxlength:'50000' });
     const statusSelect = el('select', { name:'status' }, Object.keys(STATUS_LABELS).map(value =>
@@ -101,7 +125,8 @@
       el('h4', { text:'Makale oluştur' })
     ]));
     form.appendChild(el('label', null, [document.createTextNode('Başlık'), titleInput]));
-    form.appendChild(el('label', null, [document.createTextNode('Yazar'), authorInput]));
+    form.appendChild(el('label', null, [document.createTextNode('Yazar'), authorSelect]));
+    form.appendChild(authorOther);
     form.appendChild(el('label', { className:'form-wide' }, [document.createTextNode('Özet'), summaryInput]));
     form.appendChild(el('label', { className:'form-wide' }, [document.createTextNode('İçerik'), bodyInput]));
     form.appendChild(el('label', null, [document.createTextNode('Durum'), statusSelect]));
@@ -138,13 +163,14 @@
       event.preventDefault();
       const payload = {
         title: titleInput.value.trim(),
-        authorName: authorInput.value.trim(),
+        authorName: authorSelect.value === 'other' ? authorInput.value.trim() : '',
+        columnistId: /^\d+$/.test(authorSelect.value) ? Number(authorSelect.value) : null,
         summary: summaryInput.value.trim(),
         body: bodyInput.value.trim(),
         status: statusSelect.value
       };
-      if (!payload.title || !payload.authorName) {
-        setFeedback(feedbackNode, 'Başlık ve yazar adı zorunludur.', true);
+      if (!payload.title || (!payload.columnistId && !payload.authorName)) {
+        setFeedback(feedbackNode, 'Başlık ve yazar zorunludur.', true);
         return;
       }
       if (payload.status === 'scheduled') {
@@ -163,6 +189,7 @@
           body: JSON.stringify(payload)
         });
         form.reset();
+        authorOther.hidden = true;
         syncSchedule();
         setFeedback(feedbackNode, 'Makale kaydedildi.', false);
         await loadColumns();

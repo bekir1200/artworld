@@ -330,23 +330,43 @@ async function videoDetail(slug) {
 }
 
 async function listAuthors() {
-  const { rows } = await pool.query(`
-    SELECT title, COALESCE(slug, id::text) AS slug, author_name,
-           COALESCE(published_at, created_at) AS published_at
-      FROM columns
-     WHERE status = 'published'
-     ORDER BY author_name ASC, COALESCE(published_at, created_at) DESC NULLS LAST, id DESC`);
+  // Yazar profilleri (fotoğraf, ünvan, kısa biyografi) ve yazıları; profile bağlı olmayan eski yazılar yazar adına göre.
+  const [{ rows: profiles }, { rows }] = await Promise.all([
+    pool.query(`
+      SELECT cs.id, cs.name, cs.title, cs.bio, m.storage_key
+        FROM columnists cs LEFT JOIN media_assets m ON m.id = cs.photo_media_id
+       WHERE cs.is_active
+       ORDER BY cs.sort_order, lower(cs.name), cs.id`),
+    pool.query(`
+      SELECT title, COALESCE(slug, id::text) AS slug, author_name, columnist_id,
+             COALESCE(published_at, created_at) AS published_at
+        FROM columns
+       WHERE status = 'published'
+       ORDER BY COALESCE(published_at, created_at) DESC NULLS LAST, id DESC`)
+  ]);
 
   const groups = new Map();
+  for (const profile of profiles) groups.set(`p${profile.id}`, { profile, name: profile.name, items: [] });
   for (const row of rows) {
-    if (!groups.has(row.author_name)) groups.set(row.author_name, []);
-    groups.get(row.author_name).push(row);
+    const key = row.columnist_id && groups.has(`p${row.columnist_id}`) ? `p${row.columnist_id}` : `n${String(row.author_name).toLocaleLowerCase('tr-TR')}`;
+    if (!groups.has(key)) groups.set(key, { profile: null, name: row.author_name, items: [] });
+    groups.get(key).items.push(row);
   }
 
-  const html = [...groups.entries()].map(([author, items]) => `<section class="author-group"><h2>${esc(author)}</h2><ul class="author-articles">${items.map((item) => {
-    const date = formatDate(item.published_at);
-    return `<li><a class="text-link" href="${esc(hrefFor('/yazi/', item.slug))}">${esc(item.title)}</a>${date ? ` <span class="meta">${esc(date)}</span>` : ''}</li>`;
-  }).join('')}</ul></section>`).join('');
+  const html = [...groups.values()].map(({ profile, name, items }) => {
+    const photo = profile && profile.storage_key
+      ? `<img class="author-photo" src="/media/${esc(profile.storage_key)}" alt="${esc(name)}" loading="lazy">`
+      : `<span class="author-photo author-initial" aria-hidden="true">${esc(String(name).trim().charAt(0).toLocaleUpperCase('tr-TR'))}</span>`;
+    const role = profile && profile.title ? `<p class="author-role">${esc(profile.title)}</p>` : '';
+    const bio = profile && profile.bio ? `<p class="author-bio">${esc(profile.bio)}</p>` : '';
+    const list = items.length
+      ? `<ul class="author-articles">${items.map((item) => {
+        const date = formatDate(item.published_at);
+        return `<li><a class="text-link" href="${esc(hrefFor('/yazi/', item.slug))}">${esc(item.title)}</a>${date ? ` <span class="meta">${esc(date)}</span>` : ''}</li>`;
+      }).join('')}</ul>`
+      : '<p class="meta">Henüz yayımlanmış yazısı yok.</p>';
+    return `<section class="author-group"${profile ? ` id="yazar-${profile.id}"` : ''}><div class="author-head">${photo}<div><h2>${esc(name)}</h2>${role}</div></div>${bio}${list}</section>`;
+  }).join('');
 
   return {
     title: 'Yazarlar',

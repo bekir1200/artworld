@@ -29,6 +29,12 @@
 /* Yazarlar */
 .author-group{border-top:1px solid var(--line);padding:18px 0}
 .author-group h2{font-size:1.25rem;margin:0 0 8px}
+.author-head{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.author-head h2{margin:0}
+.author-photo{flex:0 0 72px;width:72px;height:72px;border-radius:50%;object-fit:cover;background:#f1f1f1}
+.author-initial{display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#e11d2a}
+.author-role{margin:2px 0 0;color:#6b7280;font-size:.95rem}
+.author-bio{margin:0 0 10px;color:#374151}
 .author-articles{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .author-articles a{color:var(--blue-deep)}
 

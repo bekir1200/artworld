@@ -450,18 +450,46 @@ async function loadMostRead() {
   return rows.map(toEntry);
 }
 
+// Köşe yazarları: aktif yazar profilleri (fotoğraflı) ve her birinin son yayımlanmış yazısı.
+// Yazısı olanlar en yeni yazıya göre önde; henüz yazısı olmayan yazar da adı ve fotoğrafıyla görünür.
 async function loadColumnists() {
   const { rows } = await pool.query(`
-    SELECT title, slug, author_name
-      FROM columns
-     WHERE status = 'published' AND slug IS NOT NULL
-     ORDER BY COALESCE(published_at, created_at) DESC, id DESC
-     LIMIT 6`);
+    SELECT cs.id, cs.name, cs.title AS role_title, m.storage_key, lc.title, lc.slug
+      FROM columnists cs
+      LEFT JOIN media_assets m ON m.id = cs.photo_media_id
+      LEFT JOIN LATERAL (
+        SELECT c.title, COALESCE(c.slug, c.id::text) AS slug, COALESCE(c.published_at, c.created_at) AS at
+          FROM columns c
+         WHERE c.columnist_id = cs.id AND c.status = 'published'
+         ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC
+         LIMIT 1
+      ) lc ON TRUE
+     WHERE cs.is_active
+     ORDER BY (lc.slug IS NULL), lc.at DESC NULLS LAST, cs.sort_order, cs.id
+     LIMIT 10`);
   return rows.map((row) => ({
-    name: row.author_name,
-    title: row.title,
-    href: `/yazi/${encodeURIComponent(row.slug)}`,
-    avatar: null
+    name: row.name,
+    title: row.title || row.role_title || '',
+    href: row.slug ? `/yazi/${encodeURIComponent(row.slug)}` : `/yazarlar#yazar-${row.id}`,
+    avatar: mediaUrl(row.storage_key)
+  }));
+}
+
+// 5'li manşetin altındaki programcı paneli.
+async function loadPrograms() {
+  const { rows } = await pool.query(`
+    SELECT ph.name, ph.program_title, ph.schedule_text, ph.link_url, m.storage_key
+      FROM program_hosts ph
+      LEFT JOIN media_assets m ON m.id = ph.photo_media_id
+     WHERE ph.is_active
+     ORDER BY ph.sort_order, ph.id
+     LIMIT 20`);
+  return rows.map((row) => ({
+    name: row.name,
+    program: row.program_title,
+    schedule: row.schedule_text || '',
+    href: safeUrl(row.link_url) || null,
+    photo: mediaUrl(row.storage_key)
   }));
 }
 
@@ -817,6 +845,7 @@ function assemble(raw) {
     gundem,
     fx: raw.fx || null,
     columnists: raw.columnists || [],
+    programs: raw.programs || [],
     gridA,
     prayer: raw.prayer || null,
     gridB,
@@ -875,6 +904,7 @@ async function build() {
     local: () => loadLocal(ctx),
     mostRead: loadMostRead,
     columnists: loadColumnists,
+    programs: loadPrograms,
     photos: loadPhotos,
     videos: loadVideos,
     movies: loadMovies,

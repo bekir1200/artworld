@@ -162,3 +162,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Köşe yazarları ve programcılar (admin-people.js) */
+.people-thumb { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: #f1f1f1; }
+.people-thumb-empty { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #e11d2a; }
+.people-photo-row { display: flex; align-items: center; gap: 12px; }
+.people-photo-preview { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
+.columns-author-other[hidden] { display: none; }

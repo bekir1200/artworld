@@ -80,8 +80,35 @@ function hero(data) {
   return section('bsx-hero', inner);
 }
 
-// S3 — Kart seridi: yatay carousel, 10 kart (§3 S3, §6 carousel).
+// S3b — Programcılar: 5'li manşetin altında küçük, fotoğraflı kartlar (Yönetim > Programcılar).
+// Kayıt varsa haber şeridinin yerini alır; kartlar alçak tutulur ki 20'li manşeti aşağı itmesin.
+function programs(data) {
+  const items = list(data.programs).filter((p) => p && p.name && p.program);
+  const cells = items.map((p) => {
+    const photo = url(p.photo)
+      ? img(p.photo, p.name, 'bsx-prog-img')
+      : `<span class="bsx-prog-initial">${esc(initialOf(String(p.name)))}</span>`;
+    const inner = `<span class="bsx-prog-photo">${photo}</span>`
+      + `<span class="bsx-prog-text"><span class="bsx-prog-show">${esc(p.program)}</span>`
+      + `<span class="bsx-prog-name">${esc(p.name)}</span>`
+      + `${p.schedule ? `<span class="bsx-prog-time">${esc(p.schedule)}</span>` : ''}</span>`;
+    const href = url(p.href);
+    return href
+      ? `<a class="bsx-prog" href="${esc(href)}"${/^https:/i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>`
+      : `<div class="bsx-prog">${inner}</div>`;
+  }).join('');
+  const inner = `${title('PROGRAMLARIMIZ', '/canli-yayin')}`
+    + `<div class="bsx-prog-car" data-bsx-carousel>`
+    + `<button type="button" class="bsx-arrow bsx-arrow--prev" data-bsx-prev aria-label="Önceki">${ARROW_PREV}</button>`
+    + `<div class="bsx-prog-track" data-bsx-track>${cells}</div>`
+    + `<button type="button" class="bsx-arrow bsx-arrow--next" data-bsx-next aria-label="Sonraki">${ARROW_NEXT}</button>`
+    + `</div>`;
+  return section('bsx-programs', inner);
+}
+
+// S3 — Kart seridi: yatay carousel, 10 kart (§3 S3, §6 carousel). Programcı kaydı varsa onun yerine programcı paneli.
 function strip(data) {
+  if (list(data.programs).length) return programs(data);
   const items = cardsOf(data.strip);
   if (!items.length) return '';
   const inner = `<div class="bsx-strip-car" data-bsx-carousel>`
