@@ -1025,7 +1025,7 @@ function makeArticleRow(article) {
     + (article.status === 'published' ? ` · ${Number(article.views_count || 0).toLocaleString('tr-TR')} görüntülenme` : '');
   const state = document.createElement('span');
   state.className = `pill ${article.status === 'published' ? 'live-pill' : article.status === 'in_review' ? 'review-pill' : 'draft-pill'}`;
-  state.textContent = ({ draft: 'TASLAK', in_review: 'EDİTÖRDE', approved: 'ONAYLANDI', scheduled: 'PLANLANDI', published: 'YAYINDA', archived: 'ARŞİV' })[article.status] || article.status;
+  state.textContent = article.awaiting_cover && article.status === 'draft' ? 'GÖRSEL BEKLİYOR' : ({ draft: 'TASLAK', in_review: 'EDİTÖRDE', approved: 'ONAYLANDI', scheduled: 'PLANLANDI', published: 'YAYINDA', archived: 'ARŞİV' })[article.status] || article.status;
   const time = document.createElement('time');
   time.dateTime = article.updated_at;
   time.textContent = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(article.updated_at));

@@ -439,10 +439,36 @@ async function attachMissingCover(bot, articleId, headline, imageUrl, pageUrl) {
         image.width, image.height, headline, bot.agency_name, image.bytes]
     );
     const updated = await client.query(
-      'UPDATE articles SET cover_media_id = $1 WHERE id = $2 AND cover_media_id IS NULL',
+      `UPDATE articles SET cover_media_id = $1 WHERE id = $2 AND cover_media_id IS NULL
+       RETURNING awaiting_cover, status`,
       [media.rows[0].id, articleId]
     );
-    await client.query(updated.rowCount ? 'COMMIT' : 'ROLLBACK');
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return;
+    }
+    // Görsel beklediği için taslakta tutulan haber, görseli gelince yayına alınır.
+    // Yayın saati haberin ilk geliş saatidir; geç bulunan görsel eski haberi en üste taşımaz.
+    if (updated.rows[0].awaiting_cover) {
+      const released = await client.query(
+        `UPDATE articles
+            SET awaiting_cover = FALSE,
+                status = CASE WHEN status = 'draft' THEN 'published' ELSE status END,
+                published_at = CASE WHEN status = 'draft' THEN COALESCE(published_at, created_at) ELSE published_at END,
+                updated_at = NOW()
+          WHERE id = $1
+          RETURNING status`,
+        [articleId]
+      );
+      if (updated.rows[0].status === 'draft' && released.rows[0].status === 'published') {
+        await client.query(
+          `INSERT INTO article_workflow_events (article_id, from_status, to_status, note)
+           VALUES ($1, 'draft', 'published', 'Görseli bulundu, içerik botu tarafından yayınlandı')`,
+          [articleId]
+        );
+      }
+    }
+    await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     console.error('[bot-runner] eksik kapak eklenemedi:', error?.message);
@@ -497,7 +523,9 @@ async function importItem(bot, item, categoryId, recent) {
     const body = [{ type: 'paragraph', text: bodyText }];
 
     // Ajansta "otomatik yayınla" açıksa haber doğrudan yayına girer, değilse editör onayı bekler.
-    const status = bot.auto_publish === true ? 'published' : 'draft';
+    // Görselsiz haber yayına girmez: taslakta bekler, görsel bulununca bot kendisi yayınlar.
+    const awaitingCover = bot.auto_publish === true && !image;
+    const status = bot.auto_publish === true && image ? 'published' : 'draft';
     let coverMediaId = null;
     if (image) {
       // Görsel doğrudan veritabanına yazılır: Vercel'de yerel disk kalıcı değildir.
@@ -514,17 +542,19 @@ async function importItem(bot, item, categoryId, recent) {
     const inserted = await client.query(
       `INSERT INTO articles
          (slug, headline, standfirst, body, status, primary_category_id,
-          source_name, source_url, seo_title, seo_description, published_at, cover_media_id)
+          source_name, source_url, seo_title, seo_description, published_at, cover_media_id, awaiting_cover)
        VALUES ($1, $2, $3, $4::jsonb, $10, $5, $6, $7, $8, $9,
-               CASE WHEN $10 = 'published' THEN NOW() END, $11)
+               CASE WHEN $10 = 'published' THEN NOW() END, $11, $12)
        RETURNING id`,
       [slug, headline, standfirst, JSON.stringify(body), categoryId,
-        bot.agency_name, sourceUrl, headline, standfirst, status, coverMediaId]
+        bot.agency_name, sourceUrl, headline, standfirst, status, coverMediaId, awaitingCover]
     );
     const articleId = inserted.rows[0].id;
     const note = status === 'published'
       ? 'İçerik botu tarafından otomatik yayınlandı'
-      : 'İçerik botu tarafından taslak olarak eklendi';
+      : awaitingCover
+        ? 'Görseli bulunamadığı için taslakta bekletiliyor; görsel bulununca otomatik yayınlanacak'
+        : 'İçerik botu tarafından taslak olarak eklendi';
 
     await client.query(
       `INSERT INTO article_revisions (article_id, revision_number, snapshot, change_note)
@@ -569,7 +599,7 @@ async function backfillMissingCovers(bot) {
     `SELECT id, headline, source_url FROM articles
       WHERE source_name = $1 AND source_url IS NOT NULL AND cover_media_id IS NULL
         AND status <> 'archived' AND created_at > NOW() - INTERVAL '30 days'
-      ORDER BY created_at DESC, id DESC
+      ORDER BY awaiting_cover DESC, created_at DESC, id DESC
       LIMIT $2`,
     [bot.agency_name, BACKFILL_LIMIT]
   );
@@ -710,6 +740,7 @@ module.exports = {
   downloadImage,
   _findPageImageUrl: findPageImageUrl,
   _backfillMissingCovers: backfillMissingCovers,
+  _importItem: importItem,
   _parseFeed: parseFeed,
   _assertPublicHttpUrl: assertPublicHttpUrl,
   _isPrivateIp: isPrivateIp,

@@ -936,7 +936,7 @@ async function articleList(user, url) {
   const page = Math.min(requestedPage, pages);
   const { rows } = await pool.query(
     `SELECT a.id, a.slug, a.headline, a.standfirst, a.status, a.is_breaking,
-            a.created_at, a.updated_at, a.published_at, a.views_count,
+            a.created_at, a.updated_at, a.published_at, a.views_count, a.awaiting_cover,
             u.display_name AS author_name, c.name AS category_name
        ${from}
       ORDER BY a.updated_at DESC, a.id DESC
