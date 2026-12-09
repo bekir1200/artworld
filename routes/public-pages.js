@@ -305,16 +305,8 @@ function renderAdSlot(ad, fallbackTitle = 'Markanızı doğru kitleyle buluştur
     const picture = `<picture>${mobileSource ? `<source media="(max-width: 680px)" srcset="${mobileSource}" sizes="${imageSizes}">` : ''}${desktopSource ? `<source media="(min-width: 681px)" srcset="${desktopSource}" sizes="${imageSizes}">` : ''}<img src="/media/${escapeHtml(fallback.storage_key || '')}" alt="${escapeHtml(ad.alt_text || ad.headline)}" loading="${rail ? 'eager' : 'lazy'}" data-ad-creative-image></picture>`;
     return `<div class="ad-slot delivered-ad ad-placement-${escapeHtml(placement)} ${placement === 'home-leaderboard' ? 'ad-banner' : ''}" data-ad-impression="/api/ads/${ad.id}/impression?placement=${encodeURIComponent(placement)}" data-ad-variants="${escapeHtml(JSON.stringify(tracking))}"><span>REKLAM</span><a data-ad-click href="/api/ads/${ad.id}/click?placement=${encodeURIComponent(placement)}" rel="sponsored">${picture}<b>${escapeHtml(ad.headline)}</b></a></div>`;
   }
-  const banner = ['home-leaderboard', 'article-inline', 'category-top'].includes(placement);
-  const video = placement === 'video-sponsor';
-  const image = video ? '/assets/bik/video-1280x720.jpg' : banner ? '/assets/bik/banner-970x150.jpg' : '/assets/bik/box-300x250.jpg';
-  const responsive = banner
-    ? `<source media="(max-width: 680px)" srcset="/assets/bik/banner-320x100.jpg 320w, /assets/bik/banner-300x100.jpg 300w" sizes="100vw"><source media="(min-width: 681px)" srcset="/assets/bik/banner-900x100.jpg 900w, /assets/bik/banner-970x150.jpg 970w, /assets/bik/banner-980x220.jpg 980w, /assets/bik/banner-1170x150.jpg 1170w, /assets/bik/banner-1280x250.jpg 1280w" sizes="100vw">`
-    : '';
-  const alt = video ? 'Basın İlan Kurumu tarafından sağlanan 1280 × 720 reklam görseli' : banner ? 'Basın İlan Kurumu reklam görseli' : 'Basın İlan Kurumu 300 × 250 reklam görseli';
-  const dimensions = video ? ' width="1280" height="720"' : banner ? '' : ' width="300" height="250"';
-  const sizeClass = banner ? 'top-ad' : 'rail-ad';
-  return `<div class="ad-slot bik-ad ${sizeClass} ${banner ? 'bik-ad-banner' : video ? 'bik-ad-video' : 'bik-ad-box'}" data-bik-placement="${escapeHtml(placement)}"><span>REKLAM</span><picture>${responsive}<img src="${image}" alt="${alt}"${dimensions} loading="lazy"></picture><i>BİK · ${escapeHtml(placement)}</i></div>`;
+  // Aktif reklam yoksa alan hiç basılmaz: örnek/yer tutucu görsel gerçek reklam sanılıyordu.
+  return '';
 }
 
 function renderBriefingWidgets() {

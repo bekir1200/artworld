@@ -782,7 +782,7 @@ function validateArticle(input) {
   if (categoryIds.some((id) => !Number.isSafeInteger(id) || id < 1) || categoryIds.length > 12) throw new HttpError(400, 'Ek kategori seçimi geçersiz.');
   const tags = [...new Set((Array.isArray(input.tags) ? input.tags : String(input.tags || '').split(',')).map((tag) => String(tag).trim()).filter(Boolean))].slice(0, 10);
   if (tags.some((tag) => tag.length > 60)) throw new HttpError(400, 'Etiketler en fazla 60 karakter olabilir.');
-  const homepageSliderSlot = ['auto', 'main', 'side_top', 'side_bottom', 'none'].includes(input.homepageSliderSlot) ? input.homepageSliderSlot : 'auto';
+  const homepageSliderSlot = ['auto', 'main', 'featured', 'none'].includes(input.homepageSliderSlot) ? input.homepageSliderSlot : 'auto';
   const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
   if (input.scheduledAt && (!scheduledAt || Number.isNaN(scheduledAt.getTime()))) throw new HttpError(400, 'Planlanan yayın tarihi geçersiz.');
   for (const [key, max] of [['sourceName', 180], ['sourceUrl', 1000], ['seoTitle', 220], ['seoDescription', 320], ['coverAltText', 240]]) {
@@ -791,7 +791,8 @@ function validateArticle(input) {
   const videoUrl = String(input.videoUrl || '').trim();
   if (videoUrl && (videoUrl.length > 500 || !youtubeId(videoUrl))) throw new HttpError(400, 'Video bağlantısı bir YouTube bağlantısı olmalı (youtube.com/watch?v=… veya youtu.be/…).');
   const status = input.status === undefined ? 'draft' : input.status;
-  if (!['draft', 'in_review'].includes(status)) throw new HttpError(400, 'Yeni haber taslağı yalnızca taslakta veya incelemede başlayabilir.');
+  // Yeni haber taslak, inceleme ya da (yalnız yayın yetkilisi için, createArticle denetler) doğrudan yayında başlar.
+  if (!['draft', 'in_review', 'published'].includes(status)) throw new HttpError(400, 'Yeni haber taslak, inceleme veya yayın durumunda başlayabilir.');
   return { headline, standfirst, bodyText, categoryId, categoryIds: categoryIds.filter((id) => id !== categoryId), tags,
     coverMediaId, coverAltText: String(input.coverAltText || '').trim(), homepageSliderSlot,
     isBreaking: input.isBreaking === true, isInBriefing: input.isInBriefing !== false, isInLatest: input.isInLatest !== false,
@@ -820,8 +821,8 @@ async function uploadMedia(user, req) {
   checkSameOrigin(req);
   const input = await readJson(req, 8_500_000);
   const dataUrl = typeof input.dataUrl === 'string' ? input.dataUrl : '';
-  const match = dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
-  if (!match) throw new HttpError(400, 'PNG, JPEG veya WebP biçiminde geçerli bir görsel seçin.');
+  const match = dataUrl.match(/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) throw new HttpError(400, 'PNG, JPEG, WebP veya GIF biçiminde geçerli bir görsel seçin.');
   const bytes = Buffer.from(match[2], 'base64');
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES || bytes.toString('base64') !== match[2]) {
     throw new HttpError(413, 'Görsel 6 MB sınırını aşmamalı ve geçerli olmalı.');
@@ -945,6 +946,7 @@ async function createArticle(user, req) {
   requireRole(user, writers);
   checkSameOrigin(req);
   const input = validateArticle(await readJson(req));
+  if (input.status === 'published') requireRole(user, publishers);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -969,8 +971,9 @@ async function createArticle(user, req) {
       `INSERT INTO articles
         (slug, headline, standfirst, body, status, primary_category_id, cover_media_id, author_id, created_by, updated_by,
          homepage_slider_slot, is_breaking, is_in_briefing, is_in_latest, scheduled_at, source_name, source_url, seo_title, seo_description,
-         video_url, hide_hero_title)
-       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $8, $8, $9, $10, $11, $12, NULL, $13, $14, $15, $16, $17, $18)
+         video_url, hide_hero_title, published_at)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $8, $8, $9, $10, $11, $12, NULL, $13, $14, $15, $16, $17, $18,
+               CASE WHEN $5 = 'published' THEN NOW() END)
        RETURNING id, slug, headline, standfirst, status, created_at, updated_at`,
       [slug, input.headline, input.standfirst, JSON.stringify(body), input.status, input.categoryId, input.coverMediaId, user.id,
         input.homepageSliderSlot, input.isBreaking, input.isInBriefing, input.isInLatest, input.sourceName, input.sourceUrl, input.seoTitle, input.seoDescription,
@@ -986,7 +989,7 @@ async function createArticle(user, req) {
     if (input.coverMediaId && input.coverAltText) await client.query('UPDATE media_assets SET alt_text = $2 WHERE id = $1', [input.coverMediaId, input.coverAltText]);
     await client.query(
       'INSERT INTO article_workflow_events (article_id, to_status, note, actor_id) VALUES ($1, $2, $3, $4)',
-      [article.id, input.status, input.status === 'in_review' ? 'Editör incelemesine gönderildi' : 'Taslak oluşturuldu', user.id]
+      [article.id, input.status, ({ in_review: 'Editör incelemesine gönderildi', published: 'Doğrudan yayımlandı' })[input.status] || 'Taslak oluşturuldu', user.id]
     );
     await client.query(
       'INSERT INTO article_revisions (article_id, revision_number, snapshot, change_note, created_by) VALUES ($1, 1, $2::jsonb, $3, $4)',
@@ -1068,8 +1071,8 @@ async function updateArticle(user, req, articleId) {
 
     const isPublisher = publishers.has(user.role);
     const allowedTransitions = isPublisher ? {
-      draft: ['draft', 'in_review'],
-      in_review: ['in_review', 'draft', 'approved', 'scheduled'],
+      draft: ['draft', 'in_review', 'published', 'scheduled'],
+      in_review: ['in_review', 'draft', 'approved', 'published', 'scheduled'],
       approved: ['approved', 'draft', 'published', 'scheduled'],
       scheduled: ['scheduled', 'approved', 'published', 'archived'],
       published: ['published', 'archived'],

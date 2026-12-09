@@ -6,6 +6,8 @@ function imageType(buffer) {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return { mime: 'image/png', extension: 'png' };
   if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return { mime: 'image/jpeg', extension: 'jpg' };
   if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return { mime: 'image/webp', extension: 'webp' };
+  // Hareketli reklamlar için GIF (GIF87a / GIF89a).
+  if (buffer.length >= 10 && /^GIF8[79]a$/.test(buffer.toString('ascii', 0, 6))) return { mime: 'image/gif', extension: 'gif' };
   return null;
 }
 
@@ -26,6 +28,7 @@ function imageDimensions(buffer, mime) {
       offset += 1 + segmentLength;
     }
   }
+  if (mime === 'image/gif' && buffer.length >= 10) return { width: buffer.readUInt16LE(6), height: buffer.readUInt16LE(8) };
   if (mime === 'image/webp' && buffer.length >= 30) {
     const chunk = buffer.toString('ascii', 12, 16);
     if (chunk === 'VP8X') return { width: 1 + buffer.readUIntLE(24, 3), height: 1 + buffer.readUIntLE(27, 3) };

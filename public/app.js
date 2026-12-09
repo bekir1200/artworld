@@ -819,7 +819,9 @@ async function setupAdvertisingManagement() {
     event.preventDefault();
     const creativeForm = $('#creative-form'); const values = Object.fromEntries(new FormData(creativeForm));
     const file = $('input[name="creativeImage"]', creativeForm).files?.[0]; const feedback = $('#creative-feedback'); const button = $('button[type="submit"]', creativeForm);
-    if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 6 * 1024 * 1024) { feedback.textContent = 'JPG, PNG veya WebP biçiminde ve 6 MB altında görsel seçin.'; return; }
+    // GIF (hareketli reklam) olduğu gibi yüklenir; sunucuya giden istek sınırı nedeniyle en fazla 3 MB.
+    const maxBytes = file && file.type === 'image/gif' ? 3 * 1024 * 1024 : 6 * 1024 * 1024;
+    if (!file || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > maxBytes) { feedback.textContent = 'JPG, PNG veya WebP (en fazla 6 MB) ya da hareketli GIF (en fazla 3 MB) seçin.'; return; }
     button.disabled = true; feedback.textContent = 'Görsel yükleniyor…';
     try {
       const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('Görsel okunamadı.')); reader.readAsDataURL(file); });
@@ -1196,8 +1198,10 @@ function setupArticleDialog(categories) {
     submitButtons[0].value = 'draft';
     submitButtons[0].textContent = 'Taslağı kaydet';
     submitButtons[1].hidden = false;
-    submitButtons[1].value = 'in_review';
-    submitButtons[1].textContent = 'Editöre gönder';
+    // Yayın yetkilisi (yönetici, genel yayın yönetmeni) yeni haberi onay adımı olmadan doğrudan yayınlar.
+    const canPublish = ['admin', 'editor_in_chief'].includes(currentAdminRole);
+    submitButtons[1].value = canPublish ? 'published' : 'in_review';
+    submitButtons[1].textContent = canPublish ? 'Yayınla' : 'Editöre gönder';
     scheduleButton.hidden = true;
     $('#article-editor-seo').open = false;
     resetCover();
@@ -1309,8 +1313,8 @@ function setupArticleDialog(categories) {
     const publisher = ['admin', 'editor_in_chief'].includes(currentAdminRole);
     const editor = ['admin', 'editor_in_chief', 'editor'].includes(currentAdminRole);
     const actions = publisher ? {
-      draft: [['draft', 'Değişiklikleri kaydet'], ['in_review', 'İncelemeye gönder']],
-      in_review: [['in_review', 'Değişiklikleri kaydet'], ['approved', 'Onayla']],
+      draft: [['draft', 'Değişiklikleri kaydet'], ['published', 'Yayınla']],
+      in_review: [['in_review', 'Değişiklikleri kaydet'], ['published', 'Yayınla']],
       approved: [['approved', 'Değişiklikleri kaydet'], ['published', 'Yayınla']],
       scheduled: [['scheduled', 'Planı kaydet'], ['published', 'Şimdi yayınla']],
       published: [['published', 'Güncelle'], ['archived', 'Arşivle']],
@@ -1328,7 +1332,7 @@ function setupArticleDialog(categories) {
     };
     const choices = [...(actions[article.status] || [])];
     const canEdit = choices.length > 0;
-    scheduleButton.hidden = !(canEdit && publisher && ['in_review', 'approved', 'scheduled'].includes(article.status));
+    scheduleButton.hidden = !(canEdit && publisher && ['draft', 'in_review', 'approved', 'scheduled'].includes(article.status));
     submitButtons.filter((button) => button !== scheduleButton).forEach((button, index) => {
       const choice = choices[index];
       button.hidden = !choice;

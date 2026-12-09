@@ -111,10 +111,11 @@ h1, h2, h3, h4, p { margin: 0; }
 /* =========================================================
    KABUK: header (L2)
    ========================================================= */
-.bsx-header { background: #fff; height: 60px; position: sticky; top: 0; z-index: 50; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
-.bsx-header-in { display: flex; align-items: center; gap: 20px; height: 60px; }
+.bsx-header { background: #fff; height: 76px; position: sticky; top: 0; z-index: 50; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.bsx-header-in { display: flex; align-items: center; gap: 20px; height: 76px; }
 .bsx-logo { display: flex; align-items: center; flex: 0 0 auto; }
-.bsx-logo img { height: 44px; width: auto; max-width: 180px; }
+/* Logo okunur büyüklükte: başlık satırı 76px, logo 64px. */
+.bsx-logo img { height: 64px; width: auto; max-width: 260px; object-fit: contain; }
 .bsx-brand-text { font-size: 20px; font-weight: 700; color: var(--bsx-ink); white-space: nowrap; }
 .bsx-nav { display: flex; align-items: center; gap: 20px; flex: 1; min-width: 0; overflow: hidden; }
 .bsx-nav-link { font-size: 18px; font-weight: 500; line-height: 28px; color: var(--bsx-ink); white-space: nowrap; }
@@ -245,8 +246,9 @@ body.bsx-dark .bsx-mobile-in a { color: #f3f4f6; border-color: #374151; }
   .bsx-footer-brand .bsx-social { justify-content: flex-start; }
   .bsx-topbar-links { display: none; }
   .bsx-topbar-in { justify-content: flex-end; }
+  .bsx-header, .bsx-header-in { height: 64px; }
   .bsx-header-in { gap: 12px; }
-  .bsx-logo img { height: 36px; }
+  .bsx-logo img { height: 52px; max-width: 200px; }
   .bsx-title-label { font-size: 18px; }
   .bsx-title { gap: 12px; }
 }

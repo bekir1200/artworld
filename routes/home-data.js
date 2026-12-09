@@ -174,6 +174,7 @@ function toEntry(row) {
   const date = toDate(published);
   return {
     key: row.slug,
+    slot: row.homepage_slider_slot || 'auto',
     hasImage: Boolean(row.storage_key),
     ts: date ? date.getTime() : 0,
     categoryId: row.category_id != null ? String(row.category_id) : null,
@@ -250,7 +251,7 @@ async function getJson(url) {
 // ---------------------------------------------------------------------------
 
 const ARTICLE_COLUMNS = `
-  a.slug, a.headline, a.standfirst, a.published_at, a.views_count, a.hide_hero_title,
+  a.slug, a.headline, a.standfirst, a.published_at, a.views_count, a.hide_hero_title, a.homepage_slider_slot,
   c.id AS category_id, c.name AS category_name, c.slug AS category_slug, m.storage_key`;
 
 const ARTICLE_FROM = `
@@ -752,8 +753,13 @@ function assemble(raw) {
     .filter((item) => item.href);
 
   const used = new Set();
-  // Manşet en yeni 5 haber olmalı: ilk seçilen bölüm.
-  const hero = takeCards(poolEntries, 5, used, { reuse: true });
+  // Manşet yerleri (haber formundaki "Ana sayfa manşet alanı"): 'main' 5'li manşete, 'featured' 20'li manşete
+  // sabitlenir; 'none' manşetlere girmez; 'auto' boş kalan yerleri en yeniden doldurur.
+  const autoEntries = poolEntries.filter((entry) => entry.slot === 'auto');
+  const heroPinned = takeCards(poolEntries.filter((entry) => entry.slot === 'main'), 5, used);
+  const hero = [...heroPinned, ...takeCards(autoEntries, 5 - heroPinned.length, used, { reuse: true })];
+  // 20'li manşete sabitlenen haberler başka bölümlere kaymasın diye hemen ayrılır.
+  const featuredPinned = takeCards(poolEntries.filter((entry) => entry.slot === 'featured'), 20, used);
   // Gundem: kategori haberleri, eksikse genel havuzdan tamamlanır.
   const gundemCat = takeCards(catEntries('gundem'), 5, used);
   const gundem = gundemCat.length < 5
@@ -768,7 +774,7 @@ function assemble(raw) {
   const mostRead = takeCards(raw.mostRead || [], 8, used);
 
   const strip = takeCards(poolEntries, 10, used, { reuse: true });
-  const featured = takeCards(poolEntries, 20, used, { reuse: true });
+  const featured = [...featuredPinned, ...takeCards(autoEntries, 20 - featuredPinned.length, used, { reuse: true })];
   const gridA = takeCards(poolEntries, 8, used, { reuse: true });
   const gridB = takeCards(poolEntries, 8, used, { reuse: true });
   const gridC = takeCards(poolEntries, 10, used, { reuse: true });

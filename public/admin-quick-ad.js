@@ -7,6 +7,9 @@
   'use strict';
 
   var MAX_FILE = 15 * 1024 * 1024;
+  // Hareketli GIF tarayıcıda yeniden çizilirse animasyonu kaybolur; olduğu gibi gönderilir. Sunucu isteği
+  // (base64 ile) Vercel sınırının altında kalsın diye en fazla 3 MB.
+  var MAX_GIF = 3 * 1024 * 1024;
   var placements = [];
   var prepared = { desktop: null, mobile: null };
 
@@ -103,9 +106,11 @@
     var file = input.files && input.files[0];
     var placement = selectedPlacement(form);
     if (!file) return;
-    if (!placement) { note.textContent = 'Önce reklam alanını seçin.'; input.value = ''; return; }
+    // Alan seçilmeden görsel seçildiyse dosya korunur; alan seçilince görsel hazırlanır.
+    if (!placement) { note.textContent = 'Görsel seçildi. Ölçüye getirmek için şimdi reklam alanını seçin.'; return; }
+    if (file.type === 'image/gif') { await prepareGif(input, kind, file, placement, preview, note); return; }
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > MAX_FILE) {
-      note.textContent = 'JPG, PNG veya WebP biçiminde, 15 MB veya daha küçük görsel seçin.';
+      note.textContent = 'Bu dosya kullanılamıyor (' + (file.type || 'bilinmeyen tür') + '). JPG, PNG, WebP (en fazla 15 MB) ya da hareketli GIF (en fazla 3 MB) seçin. Telefondaki HEIC fotoğrafları önce JPG olarak kaydedin.';
       input.value = '';
       return;
     }
@@ -132,6 +137,38 @@
     }
   }
 
+  // GIF: kırpma/boyutlandırma yapılmaz; alanın ölçüsünde (ya da aynı oranda 2x/3x) olmalı.
+  async function prepareGif(input, kind, file, placement, preview, note) {
+    if (file.size > MAX_GIF) { note.textContent = 'Hareketli GIF en fazla 3 MB olabilir.'; input.value = ''; return; }
+    var loaded;
+    try { loaded = await loadImage(file); } catch (error) { note.textContent = error.message; input.value = ''; return; }
+    var w = loaded.image.naturalWidth;
+    var h = loaded.image.naturalHeight;
+    var sizes = sizesOf(placement, kind === 'desktop' ? 'desktop' : 'mobile');
+    if (!sizes.length) sizes = sizesOf(placement, 'desktop');
+    var size = sizes.find(function (s) { return [1, 2, 3].some(function (k) { return s[0] * k === w && s[1] * k === h; }); });
+    if (!size) {
+      URL.revokeObjectURL(loaded.url);
+      note.textContent = 'Hareketli GIF ' + w + '×' + h + ' boyutunda; kırpılamadığı için bu alanın ölçülerinden birinde olmalı: ' + sizes.map(sizeText).join(', ') + '.';
+      input.value = '';
+      return;
+    }
+    prepared[kind] = { gif: true, file: file, size: size, name: file.name };
+    loaded.image.className = 'quick-ad-canvas';
+    loaded.image.alt = 'Reklam önizlemesi ' + sizeText(size);
+    preview.append(loaded.image);
+    note.textContent = 'Hareketli GIF ' + sizeText(size) + ' ölçüsüne uygun; olduğu gibi yüklenecek.';
+  }
+
+  function fileDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(new Error('Görsel okunamadı.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function canvasDataUrl(canvas) {
     return canvas.toDataURL('image/jpeg', 0.9);
   }
@@ -139,7 +176,7 @@
   async function uploadPrepared(item) {
     var result = await apiRequest('/api/media', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ originalName: item.name, dataUrl: canvasDataUrl(item.canvas) })
+      body: JSON.stringify({ originalName: item.name, dataUrl: item.gif ? await fileDataUrl(item.file) : canvasDataUrl(item.canvas) })
     });
     return result.media.id;
   }

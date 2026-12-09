@@ -4,7 +4,7 @@ const pool = require('../db/pool');
 const { isAuthenticated } = require('./api');
 
 const mediaDir = path.join(__dirname, '..', 'storage', 'media');
-const mimeTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const mimeTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 async function serveMedia(req, res, pathname) {
   if (!pathname.startsWith('/media/')) return false;
@@ -14,7 +14,7 @@ async function serveMedia(req, res, pathname) {
     return true;
   }
 
-  const match = pathname.match(/^\/media\/([a-f0-9]{40}\.(?:png|jpg|webp))$/);
+  const match = pathname.match(/^\/media\/([a-f0-9]{40}\.(?:png|jpg|webp|gif))$/);
   if (!match) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end('Görsel bulunamadı.');

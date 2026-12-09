@@ -251,6 +251,13 @@ function extractImageUrl(block) {
       || (!type && !medium && /\.(jpe?g|png|webp)(\?|$)/i.test(url[1]));
     if (isImage) candidates.push(url[1]);
   }
+  // Bazı yerel siteler (ör. Haber Antalya) görseli öğe içinde düz <image>ADRES</image> ya da
+  // <image><url>ADRES</url></image> olarak verir.
+  if (!candidates.length) {
+    const imageTag = unwrapCdata(getTagContent(block, 'image')).trim();
+    const nested = unwrapCdata(getTagContent(imageTag, 'url')).trim();
+    if (nested || imageTag) candidates.push(nested || imageTag);
+  }
   if (!candidates.length) {
     const html = decodeEntities(unwrapCdata(getTagContent(block, 'content:encoded') || getTagContent(block, 'description')));
     const img = html.match(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
@@ -362,6 +369,34 @@ async function findDefaultCategoryId() {
   return result.rows[0]?.id || null;
 }
 
+// Görselsiz kalmış bot haberine kapak ekler. Yalnız hâlâ kapağı boş olan habere yazar; hata çekimi durdurmaz.
+async function attachMissingCover(bot, articleId, headline, imageUrl) {
+  const image = await downloadImage(imageUrl);
+  if (!image) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const media = await client.query(
+      `INSERT INTO media_assets
+         (storage_key, original_name, mime_type, byte_size, width, height, alt_text, source_credit, content)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id`,
+      [`${randomBytes(20).toString('hex')}.${image.extension}`, image.name, image.mime, image.bytes.length,
+        image.width, image.height, headline, bot.agency_name, image.bytes]
+    );
+    const updated = await client.query(
+      'UPDATE articles SET cover_media_id = $1 WHERE id = $2 AND cover_media_id IS NULL',
+      [media.rows[0].id, articleId]
+    );
+    await client.query(updated.rowCount ? 'COMMIT' : 'ROLLBACK');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('[bot-runner] eksik kapak eklenemedi:', error?.message);
+  } finally {
+    client.release();
+  }
+}
+
 // Tek öğe: 'inserted' | 'skipped' | 'similar'. Hata fırlatabilir (executeBot yakalar).
 async function importItem(bot, item, categoryId, recent) {
   const headline = item.title.slice(0, TITLE_MAX);
@@ -373,8 +408,12 @@ async function importItem(bot, item, categoryId, recent) {
   const sourceUrl = parsed.href;
 
   // Görsel yalnız yeni haberler için indirilsin; kesin kontrol aşağıda işlem içinde yine yapılır.
-  const known = await pool.query('SELECT 1 FROM articles WHERE source_url = $1 LIMIT 1', [sourceUrl]);
-  if (known.rowCount) return 'skipped';
+  const known = await pool.query('SELECT id, cover_media_id FROM articles WHERE source_url = $1 LIMIT 1', [sourceUrl]);
+  if (known.rowCount) {
+    // Daha önce görselsiz eklenmiş haber: besleme artık görsel veriyorsa kapak sonradan tamamlanır.
+    if (!known.rows[0].cover_media_id && item.imageUrl) await attachMissingCover(bot, known.rows[0].id, headline, item.imageUrl);
+    return 'skipped';
+  }
   // Başka bir ajanstan (ya da editörden) aynı olay son 48 saatte eklendiyse bu haber atlanır.
   if (recent && recent.find(headline)) return 'similar';
   const image = await downloadImage(item.imageUrl);
