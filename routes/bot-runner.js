@@ -243,13 +243,14 @@ function extractImageUrl(block) {
   const candidates = [];
   for (const match of block.matchAll(/<(media:content|media:thumbnail|enclosure)\b([^>]*?)\/?>/gi)) {
     const attrs = match[2];
-    const url = attrs.match(/\burl\s*=\s*["']([^"']+)["']/i);
+    // Adres, açıldığı tırnakla biter: "…Türkiye'nin…" gibi adresler kesme işaretinde kesilmez.
+    const url = attrs.match(/\burl\s*=\s*(["'])([\s\S]*?)\1/i);
     if (!url) continue;
     const type = (attrs.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
     const medium = (attrs.match(/\bmedium\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
     const isImage = match[1].toLowerCase() === 'media:thumbnail' || /^image\//i.test(type) || medium.toLowerCase() === 'image'
-      || (!type && !medium && /\.(jpe?g|png|webp)(\?|$)/i.test(url[1]));
-    if (isImage) candidates.push(url[1]);
+      || (!type && !medium && /\.(jpe?g|png|webp)(\?|$)/i.test(url[2]));
+    if (isImage) candidates.push(url[2]);
   }
   // Bazı yerel siteler (ör. Haber Antalya) görseli öğe içinde düz <image>ADRES</image> ya da
   // <image><url>ADRES</url></image> olarak verir.
@@ -260,8 +261,8 @@ function extractImageUrl(block) {
   }
   if (!candidates.length) {
     const html = decodeEntities(unwrapCdata(getTagContent(block, 'content:encoded') || getTagContent(block, 'description')));
-    const img = html.match(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
-    if (img) candidates.push(img[1]);
+    const img = html.match(/<img\b[^>]*?\bsrc\s*=\s*(["'])([\s\S]*?)\1/i);
+    if (img) candidates.push(img[2]);
   }
   for (const candidate of candidates) {
     const value = decodeEntities(candidate).trim();
@@ -348,6 +349,59 @@ async function downloadImage(rawUrl) {
   }
 }
 
+// Haberin kendi sayfasındaki paylaşım görseli (og:image / twitter:image / JSON-LD image). RSS görsel
+// vermediğinde ya da verdiği adres inmediğinde kullanılır. Sayfanın yalnız ilk 600 KB'ı okunur (<head> yeter).
+const PAGE_READ_BYTES = 600 * 1024;
+async function findPageImageUrl(pageUrl) {
+  if (!pageUrl) return null;
+  try {
+    const response = await fetchWithValidatedRedirects(pageUrl, { accept: 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1', timeoutMs: IMAGE_TIMEOUT_MS });
+    if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); return null; }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.byteLength;
+      if (total >= PAGE_READ_BYTES) { await reader.cancel().catch(() => {}); break; }
+    }
+    const html = decodeFeedBytes(Buffer.concat(chunks), response.headers.get('content-type'));
+    const candidates = [];
+    // Meta etiketleri birden çok satıra bölünmüş olabilir; öznitelik sırası da değişebilir.
+    for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+      const key = (tag.match(/\b(?:property|name)\s*=\s*(["'])(.*?)\1/i) || [])[2] || '';
+      if (!/^(og:image(:secure_url|:url)?|twitter:image(:src)?)$/i.test(key.trim())) continue;
+      const content = (tag.match(/\bcontent\s*=\s*(["'])([\s\S]*?)\1/i) || [])[2];
+      if (content) candidates.push(content);
+    }
+    const ld = html.match(/"image"\s*:\s*(?:\{[^}]*?"url"\s*:\s*|\[\s*)?"([^"]+)"/i);
+    if (ld) candidates.push(ld[1].replace(/\\\//g, '/'));
+    for (const candidate of candidates) {
+      const value = decodeEntities(candidate).trim();
+      try {
+        const absolute = new URL(value, response.url || pageUrl).href;
+        if (/^https?:\/\//i.test(absolute) && absolute.length <= URL_MAX) return absolute;
+      } catch { /* sıradaki aday */ }
+    }
+    return null;
+  } catch (error) {
+    if (!(error instanceof BotError) && error?.name !== 'TimeoutError' && error?.name !== 'AbortError') {
+      console.error('[bot-runner] sayfa görseli okunamadı:', error?.message);
+    }
+    return null;
+  }
+}
+
+// Önce RSS'teki görsel, inmezse haber sayfasının paylaşım görseli.
+async function downloadItemImage(imageUrl, pageUrl) {
+  const fromFeed = await downloadImage(imageUrl);
+  if (fromFeed) return fromFeed;
+  const pageImage = await findPageImageUrl(pageUrl);
+  return pageImage && pageImage !== imageUrl ? downloadImage(pageImage) : null;
+}
+
 /* ---------- Aynı olay kontrolü ---------- */
 // Son 48 saatteki haberler (bot ya da editör, arşiv hariç). Farklı ajansların aynı olayı anlatan
 // haberleri başlık benzerliğiyle yakalanır; bkz. headline-similarity.js.
@@ -370,8 +424,8 @@ async function findDefaultCategoryId() {
 }
 
 // Görselsiz kalmış bot haberine kapak ekler. Yalnız hâlâ kapağı boş olan habere yazar; hata çekimi durdurmaz.
-async function attachMissingCover(bot, articleId, headline, imageUrl) {
-  const image = await downloadImage(imageUrl);
+async function attachMissingCover(bot, articleId, headline, imageUrl, pageUrl) {
+  const image = await downloadItemImage(imageUrl, pageUrl);
   if (!image) return;
   const client = await pool.connect();
   try {
@@ -411,12 +465,12 @@ async function importItem(bot, item, categoryId, recent) {
   const known = await pool.query('SELECT id, cover_media_id FROM articles WHERE source_url = $1 LIMIT 1', [sourceUrl]);
   if (known.rowCount) {
     // Daha önce görselsiz eklenmiş haber: besleme artık görsel veriyorsa kapak sonradan tamamlanır.
-    if (!known.rows[0].cover_media_id && item.imageUrl) await attachMissingCover(bot, known.rows[0].id, headline, item.imageUrl);
+    if (!known.rows[0].cover_media_id) await attachMissingCover(bot, known.rows[0].id, headline, item.imageUrl, sourceUrl);
     return 'skipped';
   }
   // Başka bir ajanstan (ya da editörden) aynı olay son 48 saatte eklendiyse bu haber atlanır.
   if (recent && recent.find(headline)) return 'similar';
-  const image = await downloadImage(item.imageUrl);
+  const image = await downloadItemImage(item.imageUrl, sourceUrl);
 
   const client = await pool.connect();
   try {
@@ -505,6 +559,33 @@ function describeFetchError(error) {
   return 'RSS adresine ulaşılamadı.';
 }
 
+// Bu ajansın son 30 gündeki kapaksız haberlerine (artık RSS'te olmasalar da) sayfalarındaki görsel eklenir.
+// Her çalışmada en yeniden başlayarak süre sınırı içinde ilerler; kalanlar sonraki çalışmalara kalır.
+const BACKFILL_BUDGET_MS = 25000;
+const BACKFILL_LIMIT = 60;
+const BACKFILL_PARALLEL = 4;
+async function backfillMissingCovers(bot) {
+  const { rows } = await pool.query(
+    `SELECT id, headline, source_url FROM articles
+      WHERE source_name = $1 AND source_url IS NOT NULL AND cover_media_id IS NULL
+        AND status <> 'archived' AND created_at > NOW() - INTERVAL '30 days'
+      ORDER BY created_at DESC, id DESC
+      LIMIT $2`,
+    [bot.agency_name, BACKFILL_LIMIT]
+  );
+  const deadline = Date.now() + BACKFILL_BUDGET_MS;
+  let next = 0;
+  const worker = async () => {
+    while (next < rows.length && Date.now() < deadline) {
+      const row = rows[next];
+      next += 1;
+      await attachMissingCover(bot, row.id, row.headline, null, row.source_url);
+    }
+  };
+  await Promise.all(Array.from({ length: BACKFILL_PARALLEL }, worker));
+  return rows.length;
+}
+
 async function executeBot(bot, categoryId, recent) {
   const summary = { botId: bot.id, agency: bot.agency_name, fetched: 0, inserted: 0, skipped: 0, similar: 0, failed: 0, error: null };
   let runError = null;
@@ -527,6 +608,11 @@ async function executeBot(bot, categoryId, recent) {
   } catch (error) {
     runError = describeFetchError(error);
     if (!(error instanceof BotError)) console.error(`[bot-runner] ${bot.agency_key} çekim hatası:`, error.message);
+  }
+  try {
+    await backfillMissingCovers(bot);
+  } catch (error) {
+    console.error(`[bot-runner] ${bot.agency_key} eski kapaklar tamamlanamadı:`, error.message);
   }
 
   summary.error = runError;
@@ -622,6 +708,8 @@ module.exports = {
   runBot,
   runDueBots,
   downloadImage,
+  _findPageImageUrl: findPageImageUrl,
+  _backfillMissingCovers: backfillMissingCovers,
   _parseFeed: parseFeed,
   _assertPublicHttpUrl: assertPublicHttpUrl,
   _isPrivateIp: isPrivateIp,
