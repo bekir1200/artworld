@@ -169,3 +169,5 @@
 .people-photo-row { display: flex; align-items: center; gap: 12px; }
 .people-photo-preview { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
 .columns-author-other[hidden] { display: none; }
+.article-body-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 12px; }
+.article-body-tools .form-help { flex: 1 1 260px; }

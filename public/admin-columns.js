@@ -249,7 +249,7 @@
 
       const identity = [
         el('strong', { text:item.title }),
-        el('small', { text:`Yazar: ${item.author_name}` })
+        el('small', { text:`Yazar: ${item.author_name} · ${Number(item.views_count || 0).toLocaleString('tr-TR')} görüntülenme` })
       ];
       if (item.status === 'scheduled' && item.publish_at) {
         identity.push(el('small', { text:`Yayın: ${formatSchedule(item.publish_at)}` }));

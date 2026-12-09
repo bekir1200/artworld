@@ -117,3 +117,9 @@ form :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 35%,transpar
 .not-found-search button{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--blue-deep,#e02424);color:#fff;font-weight:700;cursor:pointer}
 .not-found-links{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .not-found-links a:not(.primary-action){color:var(--blue-deep,#e02424);font-weight:700}
+
+/* Resmi ilan arşivi */
+.announcement-archive{margin-top:32px;padding-top:20px;border-top:2px solid var(--line)}
+.announcement-archive h2{font-size:1.35rem;margin:0 0 4px}
+.announcement-archive .news-card{opacity:.85}
+.announcement-archived-note{background:#fff7e6;border:1px solid #f5c26b;border-radius:6px;padding:10px 12px;color:#7a4b00;margin:8px 0 16px}

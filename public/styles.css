@@ -511,3 +511,8 @@ body:has(.dashboard-page) .dashboard-page{width:min(100rem,calc(100% - 3rem))}
 }
 
 .site-logo-preview{max-width:280px;max-height:110px;object-fit:contain;object-position:left center;border:1px solid var(--line);border-radius:4px;padding:8px}.admin-content[data-panel=site-kimligi]{display:grid;gap:1rem}.admin-content[data-panel=site-kimligi].hidden{display:none}
+
+/* Haber metnine eklenen görseller */
+.story-body .article-inline-image{margin:1.5em 0}
+.story-body .article-inline-image img{display:block;width:100%;height:auto;border-radius:6px}
+.story-body .article-inline-image figcaption{margin-top:.4em;font-size:.9rem;color:#5b6b78}

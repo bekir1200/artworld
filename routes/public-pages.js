@@ -1,4 +1,5 @@
 const fs = require('node:fs/promises');
+const { paragraphWithImages, stripMarkers } = require('./article-body');
 const path = require('node:path');
 const { createDecipheriv } = require('node:crypto');
 const pool = require('../db/pool');
@@ -231,7 +232,7 @@ async function selectArticles(limit = 30) {
       LIMIT $1`, [limit]
   );
   return rows.map((article) => {
-    const text = Array.isArray(article.body) ? article.body.map((block) => block?.text || '').join(' ') : String(article.body || '');
+    const text = stripMarkers(Array.isArray(article.body) ? article.body.map((block) => block?.text || '').join(' ') : String(article.body || ''));
     return { ...article, cover_url: article.cover_storage_key ? `/media/${article.cover_storage_key}` : '', read_minutes: Math.max(1, Math.ceil(text.trim().split(/\s+/).filter(Boolean).length / 220)) };
   });
 }
@@ -506,7 +507,7 @@ function renderStoryBody(body) {
     if (!text) return '';
     if (block.type === 'heading') return `<h2>${text}</h2>`;
     if (block.type === 'quote') return `<blockquote>${text}</blockquote>`;
-    return `<p>${text}</p>`;
+    return paragraphWithImages(block.text);
   }).join('') || '<p>Bu haberin metni henüz eklenmemiş.</p>';
 }
 

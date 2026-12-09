@@ -7,6 +7,7 @@ const { hashPassword, verifyPassword } = require('../auth/password');
 const { allowAdEvent } = require('./ad-rate-limit');
 const { clientIp } = require('./client-ip');
 const { imageType, imageDimensions } = require('./media-utils');
+const { bodyMediaKeys } = require('./article-body');
 const newAdminModules = [
   require('./columns'), require('./galleries'), require('./videos'), require('./comments'), require('./polls'),
   require('./static-pages'), require('./footer-links'), require('./visitor-posts'), require('./bots'),
@@ -933,13 +934,27 @@ async function articleList(user, url) {
   const page = Math.min(requestedPage, pages);
   const { rows } = await pool.query(
     `SELECT a.id, a.slug, a.headline, a.standfirst, a.status, a.is_breaking,
-            a.created_at, a.updated_at, a.published_at,
+            a.created_at, a.updated_at, a.published_at, a.views_count,
             u.display_name AS author_name, c.name AS category_name
        ${from}
       ORDER BY a.updated_at DESC, a.id DESC
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, limit, (page - 1) * limit]
   );
   return { items: rows, total, page, pages, limit };
+}
+
+// Metindeki [görsel:...] satırlarının görselleri habere bağlanır; haber yayındayken herkese açılır (routes/media.js).
+// Editör olmayan yalnız kendi yüklediği görseli kullanabilir (kapak görseliyle aynı kural).
+async function syncBodyMedia(client, user, articleId, bodyText) {
+  const keys = bodyMediaKeys(bodyText);
+  await client.query('DELETE FROM article_body_media WHERE article_id = $1', [articleId]);
+  if (!keys.length) return;
+  await client.query(
+    `INSERT INTO article_body_media (article_id, media_id)
+     SELECT $1, id FROM media_assets WHERE storage_key = ANY($2::text[]) AND ($3::boolean OR uploaded_by = $4)
+     ON CONFLICT DO NOTHING`,
+    [articleId, keys, editors.has(user.role), user.id]
+  );
 }
 
 async function createArticle(user, req) {
@@ -980,6 +995,7 @@ async function createArticle(user, req) {
         input.videoUrl, input.hideHeroTitle]
     );
     const article = created.rows[0];
+    await syncBodyMedia(client, user, article.id, input.bodyText);
     if (categoryIds.length) await client.query('INSERT INTO article_categories (article_id, category_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING', [article.id, categoryIds]);
     for (const tag of input.tags) {
       const tagSlug = slugify(tag);
@@ -1133,6 +1149,7 @@ async function updateArticle(user, req, articleId) {
         validated.homepageSliderSlot, validated.isBreaking, validated.isInBriefing, validated.isInLatest, validated.scheduledAt,
         validated.sourceName, validated.sourceUrl, validated.seoTitle, validated.seoDescription, validated.videoUrl, validated.hideHeroTitle]
     );
+    await syncBodyMedia(client, user, articleId, validated.bodyText);
     await client.query('DELETE FROM article_categories WHERE article_id = $1', [articleId]);
     if (categoryIds.length) await client.query('INSERT INTO article_categories (article_id, category_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING', [articleId, categoryIds]);
     await client.query('DELETE FROM article_tags WHERE article_id = $1', [articleId]);

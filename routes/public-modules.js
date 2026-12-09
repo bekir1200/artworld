@@ -15,6 +15,11 @@ const ANNOUNCEMENT_VISIBLE_SQL = `
   status = 'published'
   AND (publish_at IS NULL OR publish_at <= NOW())
   AND (ends_at IS NULL OR ends_at > NOW())`;
+// Arşiv: yayından kaldırılan (arşivlenen) ya da bitiş tarihi geçen ilanlar sitede "Arşiv" altında kalır.
+// Hiç yayına girmemiş taslaklar arşive düşmez.
+const ANNOUNCEMENT_ARCHIVE_SQL = `
+  (status = 'archived' OR (status = 'published' AND ends_at IS NOT NULL AND ends_at <= NOW()))
+  AND (publish_at IS NULL OR publish_at <= NOW())`;
 
 let footerHtml = '';
 let footerLoadedAt = 0;
@@ -297,12 +302,16 @@ async function listVideos() {
 }
 
 async function videoDetail(slug) {
+  // Sayfa her açıldığında görüntülenme sayısı bir artar (haber sayfasıyla aynı).
   const { rows } = await pool.query(`
-    SELECT v.title, v.youtube_url, v.description, c.name AS category_name
-      FROM videos v
-      LEFT JOIN video_categories c ON c.id = v.category_id
-     WHERE v.status = 'published' AND COALESCE(v.slug, v.id::text) = $1
-     LIMIT 1`, [slug]);
+    WITH hit AS (
+      UPDATE videos SET views_count = views_count + 1
+       WHERE id = (SELECT id FROM videos WHERE status = 'published' AND COALESCE(slug, id::text) = $1 LIMIT 1)
+       RETURNING id, title, youtube_url, description, category_id, views_count
+    )
+    SELECT hit.title, hit.youtube_url, hit.description, hit.views_count, c.name AS category_name
+      FROM hit
+      LEFT JOIN video_categories c ON c.id = hit.category_id`, [slug]);
   const row = rows[0];
   if (!row) return notFoundPage();
 
@@ -324,7 +333,7 @@ async function videoDetail(slug) {
       trail: [{ label: 'Videolar', href: '/video' }, { label: row.title }],
       kicker: row.category_name || 'VİDEO',
       title: row.title,
-      inner: `${player}${textToHtml(row.description)}`
+      inner: `${player}${Number(row.views_count) > 0 ? `<p class="meta">${esc(Number(row.views_count).toLocaleString('tr-TR'))} görüntülenme</p>` : ''}${textToHtml(row.description)}`
     })
   };
 }
@@ -381,16 +390,17 @@ async function listAuthors() {
 }
 
 async function columnDetail(slug) {
+  // Sayfa her açıldığında görüntülenme sayısı bir artar (haber sayfasıyla aynı).
   const { rows } = await pool.query(`
-    SELECT title, author_name, summary, body, COALESCE(published_at, created_at) AS published_at
-      FROM columns
-     WHERE status = 'published' AND COALESCE(slug, id::text) = $1
-     LIMIT 1`, [slug]);
+    UPDATE columns SET views_count = views_count + 1
+     WHERE id = (SELECT id FROM columns WHERE status = 'published' AND COALESCE(slug, id::text) = $1 LIMIT 1)
+     RETURNING title, author_name, summary, body, COALESCE(published_at, created_at) AS published_at, views_count`, [slug]);
   const row = rows[0];
   if (!row) return notFoundPage();
 
   const date = formatDate(row.published_at);
-  const meta = `<p class="meta">${esc(row.author_name)}${date ? `<i>·</i>${esc(date)}` : ''}</p>`;
+  const views = Number(row.views_count) > 0 ? `<i>·</i>${esc(Number(row.views_count).toLocaleString('tr-TR'))} görüntülenme` : '';
+  const meta = `<p class="meta">${esc(row.author_name)}${date ? `<i>·</i>${esc(date)}` : ''}${views}</p>`;
   const summary = row.summary ? `<p class="lead">${esc(row.summary)}</p>` : '';
 
   return {
@@ -449,10 +459,23 @@ async function listAnnouncements() {
      WHERE ${ANNOUNCEMENT_VISIBLE_SQL}
      ORDER BY COALESCE(publish_at, created_at) DESC, id DESC`);
 
-  const items = rows.map((row) => {
+  const { rows: archived } = await pool.query(`
+    SELECT title, COALESCE(slug, id::text) AS slug, ilan_no,
+           COALESCE(publish_at, created_at) AS dated, ends_at
+      FROM announcements
+     WHERE ${ANNOUNCEMENT_ARCHIVE_SQL}
+     ORDER BY COALESCE(ends_at, updated_at) DESC, id DESC
+     LIMIT 200`);
+
+  const card = (row, ended) => {
     const date = formatDate(row.dated);
-    return `<article class="news-card"><div><h2><a href="${esc(hrefFor('/resmi-ilanlar/', row.slug))}">${esc(row.title)}</a></h2><p class="meta">${row.ilan_no ? `İlan No: ${esc(row.ilan_no)}` : ''}${row.ilan_no && date ? '<i>·</i>' : ''}${esc(date)}</p></div></article>`;
-  });
+    const end = ended && row.ends_at ? ` <i>·</i> Bitiş: ${esc(formatDate(row.ends_at))}` : '';
+    return `<article class="news-card"><div><h2><a href="${esc(hrefFor('/resmi-ilanlar/', row.slug))}">${esc(row.title)}</a></h2><p class="meta">${row.ilan_no ? `İlan No: ${esc(row.ilan_no)}` : ''}${row.ilan_no && date ? '<i>·</i>' : ''}${esc(date)}${end}</p></div></article>`;
+  };
+  const items = rows.map((row) => card(row, false));
+  const archive = archived.length
+    ? `<section class="announcement-archive" id="arsiv"><h2>Arşiv</h2><p class="meta">Yayın süresi sona eren ya da yayından kaldırılan ilanlar.</p><div class="news-list">${archived.map((row) => card(row, true)).join('')}</div></section>`
+    : '';
 
   return {
     title: 'Resmi ilanlar',
@@ -461,7 +484,7 @@ async function listAnnouncements() {
       trail: [{ label: 'Resmi ilanlar' }],
       kicker: 'RESMİ İLANLAR',
       title: 'Resmi ilanlar',
-      inner: items.length ? `<div class="news-list">${items.join('')}</div>` : emptyState('Şu anda yayımlanmış resmi ilan bulunmuyor.')
+      inner: (items.length ? `<div class="news-list">${items.join('')}</div>` : emptyState('Şu anda yayında resmi ilan bulunmuyor.')) + archive
     })
   };
 }
@@ -469,16 +492,19 @@ async function listAnnouncements() {
 async function announcementDetail(slug) {
   if (!(await moduleOn('module.announcements'))) return null;
   const { rows } = await pool.query(`
-    SELECT title, ilan_no, body, attachment_url, publish_at, created_at
+    SELECT title, ilan_no, body, attachment_url, publish_at, created_at, ends_at,
+           NOT (${ANNOUNCEMENT_VISIBLE_SQL}) AS is_archived
       FROM announcements
-     WHERE ${ANNOUNCEMENT_VISIBLE_SQL}
+     WHERE ((${ANNOUNCEMENT_VISIBLE_SQL}) OR (${ANNOUNCEMENT_ARCHIVE_SQL}))
        AND COALESCE(slug, id::text) = $1
      LIMIT 1`, [slug]);
   const row = rows[0];
   if (!row) return notFoundPage();
 
   const date = formatDate(row.publish_at || row.created_at);
-  const meta = `<p class="meta">${row.ilan_no ? `İlan No: ${esc(row.ilan_no)}` : ''}${row.ilan_no && date ? '<i>·</i>' : ''}${esc(date)}</p>`;
+  const ended = row.ends_at ? ` Bitiş: ${esc(formatDate(row.ends_at))}.` : '';
+  const meta = `<p class="meta">${row.ilan_no ? `İlan No: ${esc(row.ilan_no)}` : ''}${row.ilan_no && date ? '<i>·</i>' : ''}${esc(date)}</p>`
+    + (row.is_archived ? `<p class="announcement-archived-note">Bu ilan arşivdedir; yayın süresi sona ermiştir.${ended}</p>` : '');
   const attachment = cleanUrl(row.attachment_url);
   const attachmentLink = attachment
     ? `<p><a class="text-link" href="${esc(attachment)}" target="_blank" rel="noopener noreferrer">Ek dosyayı aç</a></p>`
@@ -488,8 +514,8 @@ async function announcementDetail(slug) {
     title: row.title,
     description: '',
     bodyHtml: layout({
-      trail: [{ label: 'Resmi ilanlar', href: '/resmi-ilanlar' }, { label: row.title }],
-      kicker: 'RESMİ İLAN',
+      trail: [{ label: 'Resmi ilanlar', href: '/resmi-ilanlar' }, ...(row.is_archived ? [{ label: 'Arşiv', href: '/resmi-ilanlar#arsiv' }] : []), { label: row.title }],
+      kicker: row.is_archived ? 'RESMİ İLAN · ARŞİV' : 'RESMİ İLAN',
       title: row.title,
       inner: `${meta}<article class="announcement-body">${textToHtml(row.body)}</article>${attachmentLink}`
     })

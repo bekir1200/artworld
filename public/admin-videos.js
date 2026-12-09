@@ -202,7 +202,7 @@
         <div class="table-row">
           <span class="status-dot ${STATUS_DOT[status] || 'draft'}"></span>
           <span>${esc(v.title)}${schedule ? `<br>${schedule}` : ''}</span>
-          <small>${esc(v.category_name || 'Kategorisiz')}</small>
+          <small>${esc(v.category_name || 'Kategorisiz')} · ${esc(Number(v.views_count || 0).toLocaleString('tr-TR'))} görüntülenme</small>
           ${pill}
           <button class="secondary-action" type="button" data-delete-id="${esc(v.id)}" data-title="${esc(v.title)}">Sil</button>
         </div>

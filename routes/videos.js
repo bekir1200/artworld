@@ -88,7 +88,7 @@ async function assertCategoryExists(categoryId) {
 async function fetchVideoById(id) {
   const { rows } = await pool.query(
     `SELECT v.id, v.title, v.slug, v.category_id, c.name AS category_name,
-            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at
+            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count
        FROM videos v
        LEFT JOIN video_categories c ON c.id = v.category_id
       WHERE v.id = $1`,
@@ -139,7 +139,7 @@ async function listVideos(res, status) {
   if (status) { params.push(status); where = 'WHERE v.status = $1'; }
   const { rows } = await pool.query(
     `SELECT v.id, v.title, v.slug, v.category_id, c.name AS category_name,
-            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at
+            v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count
        FROM videos v
        LEFT JOIN video_categories c ON c.id = v.category_id
        ${where}

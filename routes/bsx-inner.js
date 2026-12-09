@@ -1,6 +1,7 @@
 // BSX iç sayfaları: haber detayı, kategori, arama. Sözleşme: TASARIM-ICSAYFA-BSX.md.
 // Saf HTML üretir, veritabanına dokunmaz. Tüm metin esc() ile, tüm dış bağlantılar url() ile süzülür.
 const { youtubeId } = require('./youtube');
+const { paragraphWithImages } = require('./article-body');
 const L = require('./bsx-layout');
 const { esc, url, img, card } = require('./bsx-kit');
 
@@ -68,7 +69,8 @@ function bodyHtml(body) {
     if (!text) return '';
     if (b.type === 'heading') return `<h2>${text}</h2>`;
     if (b.type === 'quote') return `<blockquote>${text}</blockquote>`;
-    return `<p>${text}</p>`;
+    // Paragraf içindeki [görsel:...] satırları görsele çevrilir (routes/article-body.js).
+    return paragraphWithImages(b.text);
   }).join('');
   return html || '<p>Bu haberin metni henüz eklenmemiş.</p>';
 }

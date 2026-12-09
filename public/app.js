@@ -1020,7 +1020,9 @@ function makeArticleRow(article) {
   const title = document.createElement('span');
   title.textContent = article.headline;
   const category = document.createElement('small');
-  category.textContent = article.category_name || article.author_name || 'Kategori seçilmedi';
+  // Yayındaki haberde okunma sayısı da görünür.
+  category.textContent = (article.category_name || article.author_name || 'Kategori seçilmedi')
+    + (article.status === 'published' ? ` · ${Number(article.views_count || 0).toLocaleString('tr-TR')} görüntülenme` : '');
   const state = document.createElement('span');
   state.className = `pill ${article.status === 'published' ? 'live-pill' : article.status === 'in_review' ? 'review-pill' : 'draft-pill'}`;
   state.textContent = ({ draft: 'TASLAK', in_review: 'EDİTÖRDE', approved: 'ONAYLANDI', scheduled: 'PLANLANDI', published: 'YAYINDA', archived: 'ARŞİV' })[article.status] || article.status;

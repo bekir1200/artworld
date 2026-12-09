@@ -66,7 +66,7 @@ function statusFilter(url){
   return raw;
 }
 
-const LIST_COLUMNS = 'id, title, author_name, columnist_id, status, publish_at, published_at, created_at';
+const LIST_COLUMNS = 'id, title, author_name, columnist_id, status, publish_at, published_at, created_at, views_count';
 
 // Yazar profili seçildiyse makalenin görünen yazar adı profilden gelir.
 async function resolveAuthor(data){
