@@ -219,7 +219,20 @@ section.bsx-videos > .bsx-wrap { max-width: none; margin: 0; padding: 0; }
   .bsx-gridc .bsx-gc-big { grid-column: span 6; }
   .bsx-gridc .bsx-gc-sm { grid-column: span 6; }
 
-  .bsx-weather .bsx-wx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Telefonda tahmin tablo gibi: her gün tek satır (gün/tarih, simge, durum, sıcaklık). */
+  .bsx-weather .bsx-wx-grid { grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--bsx-card); }
+  .bsx-weather .bsx-wx-day {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) 34px minmax(0, 1fr) auto;
+    grid-template-areas: "name ico label temp" "date ico label temp";
+    align-items: center; column-gap: 10px; row-gap: 0; min-height: 0; padding: 8px 12px; text-align: left;
+    border-bottom: 1px solid var(--bsx-line);
+  }
+  .bsx-weather .bsx-wx-day:last-child { border-bottom: 0; }
+  .bsx-weather .bsx-wx-name { grid-area: name; font-size: 14px; line-height: 18px; }
+  .bsx-weather .bsx-wx-date { grid-area: date; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--bsx-muted); }
+  .bsx-weather .bsx-wx-ico { grid-area: ico; width: 34px; height: 34px; }
+  .bsx-weather .bsx-wx-label { grid-area: label; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bsx-weather .bsx-wx-temp { grid-area: temp; text-align: right; white-space: nowrap; }
 
   .bsx-top6 .bsx-t6-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
@@ -256,8 +269,6 @@ section.bsx-videos > .bsx-wrap { max-width: none; margin: 0; padding: 0; }
   .bsx-gridc .bsx-gc-big,
   .bsx-gridc .bsx-gc-sm { grid-column: 1 / -1; }
 
-  .bsx-weather .bsx-wx-grid { grid-template-columns: minmax(0, 1fr); }
-  .bsx-weather .bsx-wx-day { min-height: 0; }
 
   .bsx-top6 .bsx-t6-grid { grid-template-columns: minmax(0, 1fr); }
 
