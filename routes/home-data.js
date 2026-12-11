@@ -237,9 +237,9 @@ async function cached(key, loader) {
   return value;
 }
 
-async function getJson(url) {
+async function getJson(url, headers = {}) {
   const res = await fetch(url, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...headers },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -692,7 +692,22 @@ function pctChange(cur, prev) {
   return round(((cur / prev) - 1) * 100, 2);
 }
 
-// Sıra: ALTIN, USD, EUR, BIST, GBP, BTC. ALTIN ve BIST için anahtarsız kaynak yok -> null.
+// Altın (ons, USD) ve BIST 100: Yahoo Finance'ın herkese açık grafik verisi (resmî API değil, anahtar istemez).
+// Önceki kapanış: bugünkü (son) mum dışındaki en son kapanış.
+const YAHOO_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
+async function yahooQuote(symbol) {
+  const data = await getJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`, { 'User-Agent': YAHOO_UA });
+  const result = data && data.chart && data.chart.result && data.chart.result[0];
+  const price = Number(result && result.meta && result.meta.regularMarketPrice);
+  if (!Number.isFinite(price) || price <= 0) throw new Error(`${symbol} fiyatı yok`);
+  const closes = (result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
+  const earlier = closes.slice(0, -1).filter((v) => Number.isFinite(v) && v > 0);
+  return { price, prev: earlier.length ? earlier[earlier.length - 1] : null };
+}
+
+const GRAMS_PER_OUNCE = 31.1034768;
+
+// Sıra: ALTIN, USD, EUR, BIST, GBP, BTC.
 async function loadFx() {
   let latest = null;
   try {
@@ -709,7 +724,17 @@ async function loadFx() {
       prev = null;
     }
   }
-  const cur = latest ? tryValues(latest) : null;
+  let cur = latest ? tryValues(latest) : null;
+  // Frankfurter cevap vermezse kurlar Yahoo'dan alınır (önceki kapanışla birlikte).
+  if (!cur) {
+    try {
+      const pairs = await Promise.all(['USD', 'EUR', 'GBP'].map((code) => cached(`yahoo-${code}TRY`, () => yahooQuote(`${code}TRY=X`))));
+      cur = { USD: pairs[0].price, EUR: pairs[1].price, GBP: pairs[2].price };
+      if (pairs.every((p) => p.prev)) prev = { USD: pairs[0].prev, EUR: pairs[1].prev, GBP: pairs[2].prev };
+    } catch (error) {
+      console.warn(`[home-data] yedek döviz alınamadı: ${error.message}`);
+    }
+  }
   const fxItem = (code, name) => ({
     code,
     name,
@@ -731,11 +756,33 @@ async function loadFx() {
     console.warn(`[home-data] bitcoin alınamadı: ${error.message}`);
   }
 
+  // Gram altın (TL) = ons altın (USD) / 31,10 × dolar kuru. Değişim, önceki günün altın ve dolarıyla hesaplanır.
+  let gold = { code: 'ALTIN', name: 'Altın', value: null, changePct: null };
+  try {
+    const q = await cached('gold-usd', () => yahooQuote('GC=F'));
+    if (cur && Number.isFinite(cur.USD)) {
+      const gram = (q.price / GRAMS_PER_OUNCE) * cur.USD;
+      const prevUsd = prev && Number.isFinite(prev.USD) ? prev.USD : cur.USD;
+      const prevGram = q.prev ? (q.prev / GRAMS_PER_OUNCE) * prevUsd : null;
+      gold = { code: 'ALTIN', name: 'Altın', value: round(gram, 2), changePct: pctChange(gram, prevGram) };
+    }
+  } catch (error) {
+    console.warn(`[home-data] altın alınamadı: ${error.message}`);
+  }
+
+  let bist = { code: 'BIST', name: 'BİST', value: null, changePct: null };
+  try {
+    const q = await cached('bist100', () => yahooQuote('XU100.IS'));
+    bist = { code: 'BIST', name: 'BİST', value: round(q.price, 2), changePct: pctChange(q.price, q.prev) };
+  } catch (error) {
+    console.warn(`[home-data] BİST alınamadı: ${error.message}`);
+  }
+
   return [
-    { code: 'ALTIN', name: 'Altın', value: null, changePct: null },
+    gold,
     fxItem('USD', 'Dolar'),
     fxItem('EUR', 'Euro'),
-    { code: 'BIST', name: 'BİST', value: null, changePct: null },
+    bist,
     fxItem('GBP', 'Sterlin'),
     btc
   ];
