@@ -526,7 +526,18 @@ body.bsx-dark .bsx-prog { background: #1f2937; border-color: #374151; color: #f3
     height: auto;
     flex-direction: column;
   }
-  .bsx-hero-nums { display: none; }
+  /* Telefonda manşet numaraları görselin altında yatay sıra olarak durur. */
+  .bsx-hero-nums {
+    order: 2;
+    flex: 0 0 auto;
+    flex-direction: row;
+    border-top: 1px solid var(--bsx-line);
+  }
+  .bsx-hero-nums button {
+    flex: 1 1 0;
+    width: auto;
+    height: 44px;
+  }
   .bsx-hero-slides { overflow: visible; }
   .bsx-hero-slide {
     position: relative;
@@ -648,3 +659,14 @@ body.bsx-dark .bsx-prog { background: #1f2937; border-color: #374151; color: #f3
 .bsx-hero-slide--notitle { background: #111; }
 .bsx-hero-slide--notitle .bsx-hero-img { width: 100%; }
 .bsx-hero-slide--notitle .bsx-hero-pic { object-fit: contain; }
+
+/* Telefonda manşet geçişlerinde yükseklik sabit kalsın: başlık paneli en fazla 3 satırlık sabit yükseklikte,
+   başlığı gizli manşette görsel, görsel + panel yüksekliğinin tamamını kaplar. */
+@media (max-width: 768px) {
+  .bsx-hero-panel { height: 134px; align-items: center; }
+  .bsx-hero-slide--notitle .bsx-hero-img { height: 354px; }
+}
+@media (max-width: 480px) {
+  .bsx-hero-panel { height: 122px; }
+  .bsx-hero-slide--notitle .bsx-hero-img { height: 322px; }
+}
