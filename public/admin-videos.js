@@ -17,6 +17,7 @@
   ];
 
   let categories = [];
+  let programs = [];      // programcılar: video bir programa bağlanırsa o programın sayfasında listelenir
   let videos = [];        // tüm videolar (istatistikler için)
   let visibleVideos = []; // seçili filtreye göre listelenen videolar
   let filter = 'all';
@@ -68,13 +69,18 @@
     return options.join('');
   }
 
+  function programOptions() {
+    return ['<option value="">Program yok</option>'].concat(programs.map((p) =>
+      `<option value="${esc(p.id)}">${esc(p.program_title)}${p.name ? ' — ' + esc(p.name) : ''}</option>`)).join('');
+  }
+
   function renderShell() {
     panel.innerHTML = `
       <div class="panel-intro">
         <div>
           <span class="section-kicker">VİDEO GALERİ</span>
           <h3>Videolar</h3>
-          <p>Video galerisini ve kategorileri buradan yönetin. Videolar YouTube bağlantısıyla eklenir.</p>
+          <p>Video galerisini ve kategorileri buradan yönetin. Video YouTube bağlantısıyla ya da dosya (MP4) yüklenerek eklenir. Bir programın bölümüyse “Program” seçin; video o programın sayfasında da görünür.</p>
         </div>
       </div>
       <div class="workflow" id="vid-summary"></div>
@@ -103,11 +109,14 @@
           <label>Kategori
             <select name="categoryId" id="vid-category-select"></select>
           </label>
+          <label>Program
+            <select name="programHostId" id="vid-program-select"></select>
+          </label>
           <label>YouTube URL
             <input name="youtubeUrl" type="url" maxlength="2000" placeholder="https://www.youtube.com/watch?v=...">
           </label>
           <div class="form-wide vid-file-field" style="grid-column:1/-1">
-            <span>ya da video dosyası yükleyin <small class="form-help">MP4, WebM veya MOV, en fazla 150 MB. Dosya yüklenirse YouTube bağlantısı gerekmez.</small></span>
+            <span>ya da video dosyası yükleyin <small class="form-help" id="vid-file-help">MP4, WebM veya MOV. Dosya yüklenirse YouTube bağlantısı gerekmez.</small></span>
             <div id="vid-file-upload"></div>
           </div>
           <label>Durum
@@ -206,8 +215,9 @@
         <div class="table-row">
           <span class="status-dot ${STATUS_DOT[status] || 'draft'}"></span>
           <span>${esc(v.title)}${schedule ? `<br>${schedule}` : ''}</span>
-          <small>${esc(v.category_name || 'Kategorisiz')} · ${v.video_file_id ? 'Yüklenen dosya' : 'YouTube'} · ${esc(Number(v.views_count || 0).toLocaleString('tr-TR'))} görüntülenme</small>
+          <small>${v.program_title ? esc(v.program_title) + ' · ' : ''}${esc(v.category_name || 'Kategorisiz')} · ${v.video_file_id ? 'Yüklenen dosya' : 'YouTube'} · ${esc(Number(v.views_count || 0).toLocaleString('tr-TR'))} görüntülenme</small>
           ${pill}
+          ${programs.length ? `<select class="vid-row-program" data-program-for="${esc(v.id)}" aria-label="Program">${programOptions().replace(`value="${esc(v.program_host_id || '')}"`, `value="${esc(v.program_host_id || '')}" selected`)}</select>` : ''}
           <button class="secondary-action" type="button" data-delete-id="${esc(v.id)}" data-title="${esc(v.title)}">Sil</button>
         </div>
       `;
@@ -226,6 +236,21 @@
     categories = data.categories || [];
   }
 
+  async function loadPrograms() {
+    try {
+      const data = await api('/api/admin/program-hosts');
+      programs = (data.items || []).filter((p) => p.is_active !== false);
+    } catch (e) {
+      programs = [];
+    }
+    const select = document.getElementById('vid-program-select');
+    if (select) {
+      const current = select.value;
+      select.innerHTML = programOptions();
+      select.value = current;
+    }
+  }
+
   async function loadVideos() {
     const data = await api(API);
     videos = data.videos || [];
@@ -241,7 +266,7 @@
     const listFeedback = document.getElementById('vid-list-feedback');
     const catFeedback = document.getElementById('vid-cat-feedback');
     try {
-      await Promise.all([loadCategories(), loadVideos()]);
+      await Promise.all([loadCategories(), loadVideos(), loadPrograms()]);
       setFeedback(listFeedback, '');
       setFeedback(catFeedback, '');
     } catch (err) {
@@ -296,6 +321,14 @@
     // Video dosyası yükleyici (public/admin-video-upload.js).
     const uploadBox = document.getElementById('vid-file-upload');
     const videoUpload = uploadBox && window.ArtworldVideoUpload ? window.ArtworldVideoUpload.mount(uploadBox) : null;
+    if (window.ArtworldVideoUpload && window.ArtworldVideoUpload.limit) {
+      window.ArtworldVideoUpload.limit().then((max) => {
+        const help = document.getElementById('vid-file-help');
+        if (help) help.textContent = `MP4, WebM veya MOV, en fazla ${max.label}. Dosya yüklenirse YouTube bağlantısı gerekmez. Büyük dosyalarda yükleme bitene kadar sayfayı kapatmayın.`;
+      });
+    }
+    // Programcı eklenince/değişince program listesi yenilenir.
+    document.addEventListener('people:changed', () => { loadPrograms(); });
 
     videoForm.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -309,6 +342,7 @@
       const payload = {
         title,
         categoryId: f.categoryId.value || null,
+        programHostId: f.programHostId.value || null,
         youtubeUrl: youtubeUrl || null,
         videoFileId: uploaded ? uploaded.id : null,
         description: f.description.value.trim() || null,
@@ -379,6 +413,22 @@
         btn.disabled = false;
       } finally {
         busy = false;
+      }
+    });
+
+    // Listedeki videonun programı satırdan değiştirilebilir.
+    list.addEventListener('change', async (event) => {
+      const select = event.target.closest('[data-program-for]');
+      if (!select) return;
+      select.disabled = true;
+      setFeedback(listFeedback, '');
+      try {
+        await api(`${API}/${encodeURIComponent(select.getAttribute('data-program-for'))}`, { method: 'PATCH', body: { programHostId: select.value || null } });
+        setFeedback(listFeedback, 'Videonun programı güncellendi.');
+        await loadAll();
+      } catch (err) {
+        setFeedback(listFeedback, err.message);
+        select.disabled = false;
       }
     });
 

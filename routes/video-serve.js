@@ -4,6 +4,7 @@
    kalanını kendisi ister. Herkese açık: yayındaki video ya da haberde kullanılan dosya. Panele giriş yapmış
    kullanıcı yayında olmayanı da (önizleme için) izleyebilir. */
 
+const fs = require('node:fs');
 const pool = require('../db/pool');
 
 const KEY = /^\/video-dosya\/([a-f0-9]{40}\.(?:mp4|webm|mov))$/;
@@ -38,7 +39,7 @@ async function serveVideoFile(req, res, pathname, isAuthenticated) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { plain(res, 405, 'Bu istek yöntemi desteklenmiyor.', { Allow: 'GET, HEAD' }); return true; }
 
   const { rows } = await pool.query(
-    `SELECT f.id, f.mime_type, f.byte_size, f.chunk_size,
+    `SELECT f.id, f.mime_type, f.byte_size, f.chunk_size, f.storage, f.storage_key,
             (EXISTS (SELECT 1 FROM videos v WHERE v.video_file_id = f.id AND v.status = 'published')
              OR EXISTS (SELECT 1 FROM articles a WHERE a.video_file_id = f.id AND a.status = 'published' AND a.published_at <= NOW())) AS is_public
        FROM video_files f
@@ -56,6 +57,26 @@ async function serveVideoFile(req, res, pathname, isAuthenticated) {
     'Cache-Control': file.is_public ? 'public, max-age=86400' : 'private, no-store',
     'X-Content-Type-Options': 'nosniff'
   };
+
+  // Diskteki dosya (kendi sunucumuz): istenen aralık doğrudan dosyadan akıtılır, parça sınırı yok.
+  if (file.storage === 'disk') {
+    const { diskPath } = require('./video-files');
+    let filePath;
+    try { filePath = diskPath(file.storage_key); await fs.promises.access(filePath); } catch { plain(res, 404, 'Video bulunamadı.'); return true; }
+    const range = req.headers.range ? parseRange(req.headers.range, size) : null;
+    if (req.headers.range && !range) { plain(res, 416, 'İstenen aralık geçersiz.', { 'Content-Range': `bytes */${size}` }); return true; }
+    const from = range ? range.start : 0;
+    const to = range ? range.end : size - 1;
+    if (range) headers['Content-Range'] = `bytes ${from}-${to}/${size}`;
+    headers['Content-Length'] = String(to - from + 1);
+    res.writeHead(range ? 206 : 200, headers);
+    if (req.method === 'HEAD') { res.end(); return true; }
+    const stream = fs.createReadStream(filePath, { start: from, end: to });
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+    return true;
+  }
 
   // Range gelmezse de baştan bir parça dönülür (tam dosya Vercel cevap sınırını aşar).
   const requested = req.headers.range ? parseRange(req.headers.range, size) : { start: 0, end: size - 1 };

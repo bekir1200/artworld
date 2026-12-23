@@ -80,6 +80,16 @@ function parseId(raw) {
   return id;
 }
 
+// Video bir programın bölümüyse programcı kaydı (program_hosts) seçilir; o programın sayfasında listelenir.
+async function cleanProgramId(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0 || n > MAX_INT) throw httpError(400, 'Geçersiz program.');
+  const { rowCount } = await pool.query('SELECT 1 FROM program_hosts WHERE id = $1', [n]);
+  if (!rowCount) throw httpError(400, 'Seçilen program bulunamadı.');
+  return n;
+}
+
 async function assertCategoryExists(categoryId) {
   if (categoryId === null) return;
   const { rowCount } = await pool.query('SELECT 1 FROM video_categories WHERE id = $1', [categoryId]);
@@ -90,9 +100,11 @@ async function fetchVideoById(id) {
   const { rows } = await pool.query(
     `SELECT v.id, v.title, v.slug, v.category_id, c.name AS category_name,
             v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count,
-            v.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name
+            v.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name,
+            v.program_host_id, ph.program_title
        FROM videos v LEFT JOIN video_files vf ON vf.id = v.video_file_id
        LEFT JOIN video_categories c ON c.id = v.category_id
+       LEFT JOIN program_hosts ph ON ph.id = v.program_host_id
       WHERE v.id = $1`,
     [id]
   );
@@ -142,9 +154,11 @@ async function listVideos(res, status) {
   const { rows } = await pool.query(
     `SELECT v.id, v.title, v.slug, v.category_id, c.name AS category_name,
             v.youtube_url, v.description, v.status, v.publish_at, v.published_at, v.created_at, v.updated_at, v.views_count,
-            v.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name
+            v.video_file_id, vf.storage_key AS video_file_key, vf.original_name AS video_file_name,
+            v.program_host_id, ph.program_title
        FROM videos v LEFT JOIN video_files vf ON vf.id = v.video_file_id
        LEFT JOIN video_categories c ON c.id = v.category_id
+       LEFT JOIN program_hosts ph ON ph.id = v.program_host_id
        ${where}
       ORDER BY v.created_at DESC, v.id DESC`,
     params
@@ -158,6 +172,7 @@ async function createVideo(user, req, res) {
   const categoryId = cleanCategoryId(body.categoryId);
   const youtubeUrl = cleanUrl(body.youtubeUrl);
   const videoFileId = await assertUsableFile(user, body.videoFileId);
+  const programHostId = await cleanProgramId(body.programHostId);
   const description = cleanText(body.description, { max: 5000, field: 'Açıklama' }) || null;
   const status = body.status ? cleanStatus(body.status) : 'draft';
   guard.assertCanSetStatus(user, status);
@@ -166,10 +181,10 @@ async function createVideo(user, req, res) {
 
   const createdBy = user && user.id ? user.id : null;
   const { rows } = await pool.query(
-    `INSERT INTO videos (title, slug, category_id, youtube_url, description, status, publish_at, published_at, created_by, video_file_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $6 = 'published' THEN NOW() ELSE NULL END, $8, $9)
+    `INSERT INTO videos (title, slug, category_id, youtube_url, description, status, publish_at, published_at, created_by, video_file_id, program_host_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $6 = 'published' THEN NOW() ELSE NULL END, $8, $9, $10)
      RETURNING id`,
-    [title, slugify(title), categoryId, youtubeUrl, description, status, publishAt, createdBy, videoFileId]
+    [title, slugify(title), categoryId, youtubeUrl, description, status, publishAt, createdBy, videoFileId, programHostId]
   );
   sendJson(res, 201, { video: await fetchVideoById(rows[0].id) });
 }
@@ -197,6 +212,7 @@ async function updateVideo(user, id, req, res) {
   }
   if ('youtubeUrl' in body) add('youtube_url', cleanUrl(body.youtubeUrl));
   if ('videoFileId' in body) add('video_file_id', await assertUsableFile(user, body.videoFileId));
+  if ('programHostId' in body) add('program_host_id', await cleanProgramId(body.programHostId));
   if ('description' in body) add('description', cleanText(body.description, { max: 5000, field: 'Açıklama' }) || null);
   if ('status' in body) {
     const status = cleanStatus(body.status);

@@ -1,11 +1,10 @@
-/* Panelde video dosyası yükleme. Dosya 3 MB'lık parçalarla gönderilir (Vercel istek sınırı), ilerleme yüzdesi
+/* Panelde video dosyası yükleme. Dosya parçalarla gönderilir (Vercel'de 3 MB, kendi sunucumuzda 8 MB), ilerleme yüzdesi
    gösterilir ve videonun bir karesi küçük resim olarak yüklenir. Kullanım:
      ArtworldVideoUpload.mount(kutu, { onChange(file) {} })  → { set(file), clear(), value() }
    file = { id, url, name } ya da null. Sunucu: routes/video-files.js. */
 (function () {
   'use strict';
 
-  var MAX_BYTES = 150 * 1024 * 1024;
   var TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
   async function request(url, options) {
@@ -47,9 +46,33 @@
     });
   }
 
+  // Sunucunun kabul ettiği en büyük boyut (Vercel'de 150 MB, kendi sunucumuzda 2 GB).
+  var limitPromise = null;
+  function limit() {
+    if (!limitPromise) {
+      limitPromise = request('/api/admin/video-files', { headers: { Accept: 'application/json' } })
+        .catch(function () { limitPromise = null; return { maxBytes: 150 * 1024 * 1024, label: '150 MB' }; });
+    }
+    return limitPromise;
+  }
+
+  // Yükleme sürerken sayfadan çıkılırsa tarayıcı uyarır.
+  var uploading = 0;
+  window.addEventListener('beforeunload', function (event) {
+    if (!uploading) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
   async function upload(file, onProgress) {
     if (TYPES.indexOf(file.type) === -1) throw new Error('Video MP4, WebM ya da MOV olmalı.');
-    if (file.size > MAX_BYTES) throw new Error('Video en fazla 150 MB olabilir. Daha düşük çözünürlükte dışa aktarıp yeniden deneyin.');
+    var max = await limit();
+    if (file.size > max.maxBytes) throw new Error('Video en fazla ' + max.label + ' olabilir. Daha düşük çözünürlükte dışa aktarıp yeniden deneyin.');
+    uploading += 1;
+    try { return await sendFile(file, onProgress); } finally { uploading -= 1; }
+  }
+
+  async function sendFile(file, onProgress) {
     var started = await request('/api/admin/video-files', json('POST', { originalName: file.name, mimeType: file.type, byteSize: file.size }));
     for (var index = 0; index < started.chunkCount; index += 1) {
       var part = file.slice(index * started.chunkSize, Math.min(file.size, (index + 1) * started.chunkSize));
@@ -135,5 +158,5 @@
     };
   }
 
-  window.ArtworldVideoUpload = { mount: mount, upload: upload };
+  window.ArtworldVideoUpload = { mount: mount, upload: upload, limit: limit };
 })();

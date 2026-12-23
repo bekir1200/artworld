@@ -90,7 +90,8 @@ const RESOURCES = {
     table: 'program_hosts',
     label: 'Programcı',
     select: `SELECT x.id, x.name, x.program_title, x.schedule_text, x.link_url, x.photo_media_id, x.sort_order, x.is_active,
-                    m.storage_key AS photo_key
+                    x.slug, x.description, m.storage_key AS photo_key,
+                    (SELECT count(*)::int FROM videos v WHERE v.program_host_id = x.id) AS video_count
                FROM program_hosts x LEFT JOIN media_assets m ON m.id = x.photo_media_id`,
     order: 'ORDER BY x.is_active DESC, x.sort_order, x.id',
     async fields(input) {
@@ -99,6 +100,7 @@ const RESOURCES = {
         program_title: text(input.programTitle, 'Program adı', 160, true),
         schedule_text: text(input.scheduleText, 'Yayın günü/saati', 120, false) || null,
         link_url: linkUrl(input.linkUrl),
+        description: text(input.description, 'Program hakkında', 2000, false) || null,
         photo_media_id: await photoId(input.photoMediaId),
         sort_order: sortOrder(input.sortOrder),
         is_active: input.isActive !== false
@@ -107,11 +109,31 @@ const RESOURCES = {
   }
 };
 
+function slugify(value) {
+  const map = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+  const slug = String(value || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, (ch) => map[ch])
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  return slug || 'program';
+}
+
+// Program sayfasının adresi (/program/<slug>): program adından üretilir, çakışırsa sonuna sayı eklenir.
+// Kayıt düzenlenirken adres değişmez; paylaşılmış bağlantılar bozulmasın.
+async function uniqueProgramSlug(title) {
+  const base = slugify(title);
+  const { rows } = await pool.query("SELECT slug FROM program_hosts WHERE slug = $1 OR slug LIKE $1 || '-%'", [base]);
+  const taken = new Set(rows.map((row) => row.slug));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
+
 function withPhoto(row) {
-  return { ...row, photo_url: row.photo_key ? `/media/${row.photo_key}` : null };
+  return { ...row, photo_url: row.photo_key ? `/media/${row.photo_key}` : null, page_url: row.slug ? `/program/${row.slug}` : null };
 }
 
 function uniqueNameError(error) {
+  if (error && error.code === '23505' && /program_hosts/.test(error.constraint || '')) return httpError(409, 'Bu adla bir program sayfası zaten var; program adını değiştirip yeniden deneyin.');
   return error && error.code === '23505' ? httpError(409, 'Bu adla kayıtlı bir yazar zaten var.') : error;
 }
 
@@ -132,6 +154,7 @@ async function handle(user, req, res, method, pathname, url, ctx) {
 
     if (method === 'POST' && !id) {
       const fields = await resource.fields(await readJson(req));
+      if (resource.table === 'program_hosts') fields.slug = await uniqueProgramSlug(fields.program_title);
       const keys = Object.keys(fields);
       const { rows } = await pool.query(
         `INSERT INTO ${resource.table} (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,

@@ -275,6 +275,14 @@ async function galleryDetail(slug) {
   };
 }
 
+function videoCard(row, kickerText) {
+  const id = youtubeId(row.youtube_url);
+  const thumbSrc = row.poster_key ? `/media/${row.poster_key}` : (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '');
+  const thumb = thumbSrc ? `<img src="${esc(thumbSrc)}" alt="${esc(row.title)}" loading="lazy">` : '';
+  const kicker = kickerText ? `<small>${esc(kickerText)}</small>` : '';
+  return `<article class="video-card"><a href="${esc(hrefFor('/video/', row.slug))}">${thumb}<span class="play" aria-hidden="true">▶</span>${kicker}<h2>${esc(row.title)}</h2></a></article>`;
+}
+
 async function listVideos() {
   const { rows } = await pool.query(`
     SELECT v.title, COALESCE(v.slug, v.id::text) AS slug, v.youtube_url, c.name AS category_name, pm.storage_key AS poster_key
@@ -285,13 +293,7 @@ async function listVideos() {
      WHERE v.status = 'published'
      ORDER BY v.created_at DESC, v.id DESC`);
 
-  const cards = rows.map((row) => {
-    const id = youtubeId(row.youtube_url);
-    const thumbSrc = row.poster_key ? `/media/${row.poster_key}` : (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '');
-    const thumb = thumbSrc ? `<img src="${esc(thumbSrc)}" alt="${esc(row.title)}" loading="lazy">` : '';
-    const kicker = row.category_name ? `<small>${esc(row.category_name)}</small>` : '';
-    return `<article class="video-card"><a href="${esc(hrefFor('/video/', row.slug))}">${thumb}<span class="play" aria-hidden="true">▶</span>${kicker}<h2>${esc(row.title)}</h2></a></article>`;
-  });
+  const cards = rows.map((row) => videoCard(row, row.category_name));
 
   return {
     title: 'Videolar',
@@ -311,12 +313,14 @@ async function videoDetail(slug) {
     WITH hit AS (
       UPDATE videos SET views_count = views_count + 1
        WHERE id = (SELECT id FROM videos WHERE status = 'published' AND COALESCE(slug, id::text) = $1 LIMIT 1)
-       RETURNING id, title, youtube_url, description, category_id, views_count, video_file_id
+       RETURNING id, title, youtube_url, description, category_id, views_count, video_file_id, program_host_id
     )
     SELECT hit.title, hit.youtube_url, hit.description, hit.views_count, c.name AS category_name,
-           vf.storage_key AS file_key, pm.storage_key AS poster_key
+           vf.storage_key AS file_key, pm.storage_key AS poster_key,
+           ph.program_title, CASE WHEN ph.is_active THEN ph.slug END AS program_slug
       FROM hit
       LEFT JOIN video_categories c ON c.id = hit.category_id
+      LEFT JOIN program_hosts ph ON ph.id = hit.program_host_id
       LEFT JOIN video_files vf ON vf.id = hit.video_file_id AND vf.is_complete
       LEFT JOIN media_assets pm ON pm.id = vf.poster_media_id`, [slug]);
   const row = rows[0];
@@ -340,10 +344,82 @@ async function videoDetail(slug) {
     title: row.title,
     description: row.description || '',
     bodyHtml: layout({
-      trail: [{ label: 'Videolar', href: '/video' }, { label: row.title }],
-      kicker: row.category_name || 'VİDEO',
+      trail: row.program_slug
+        ? [{ label: 'Programlar', href: '/programlar' }, { label: row.program_title, href: hrefFor('/program/', row.program_slug) }, { label: row.title }]
+        : [{ label: 'Videolar', href: '/video' }, { label: row.title }],
+      kicker: row.program_title || row.category_name || 'VİDEO',
       title: row.title,
       inner: `${player}${Number(row.views_count) > 0 ? `<p class="meta">${esc(Number(row.views_count).toLocaleString('tr-TR'))} görüntülenme</p>` : ''}${textToHtml(row.description)}`
+    })
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Programlar: ana sayfadaki programcı kartlarının açtığı sayfalar
+// ---------------------------------------------------------------------------
+
+function programPhoto(row, name) {
+  return row.storage_key
+    ? `<img class="author-photo" src="/media/${esc(row.storage_key)}" alt="${esc(name)}" loading="lazy">`
+    : `<span class="author-photo author-initial" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toLocaleUpperCase('tr-TR'))}</span>`;
+}
+
+async function listPrograms() {
+  const { rows } = await pool.query(`
+    SELECT ph.slug, ph.name, ph.program_title, ph.schedule_text, m.storage_key,
+           (SELECT count(*)::int FROM videos v WHERE v.program_host_id = ph.id AND v.status = 'published') AS video_count
+      FROM program_hosts ph LEFT JOIN media_assets m ON m.id = ph.photo_media_id
+     WHERE ph.is_active AND ph.slug IS NOT NULL
+     ORDER BY ph.sort_order, ph.id`);
+  const html = rows.map((row) => `<a class="program-tile" href="${esc(hrefFor('/program/', row.slug))}">${programPhoto(row, row.name)}<span><strong>${esc(row.program_title)}</strong><small>${esc(row.name)}${row.schedule_text ? ` · ${esc(row.schedule_text)}` : ''}</small><small>${row.video_count ? `${row.video_count} bölüm` : 'Yakında'}</small></span></a>`).join('');
+  return {
+    title: 'Programlar',
+    description: 'Art World TV programları ve yayın akışı.',
+    bodyHtml: layout({
+      trail: [{ label: 'Programlar' }],
+      kicker: 'ART WORLD TV',
+      title: 'Programlar',
+      inner: html ? `<div class="program-tiles">${html}</div>` : emptyState('Henüz program eklenmedi.')
+    })
+  };
+}
+
+async function programDetail(slug) {
+  const { rows } = await pool.query(`
+    SELECT ph.id, ph.name, ph.program_title, ph.schedule_text, ph.description, ph.link_url, m.storage_key
+      FROM program_hosts ph LEFT JOIN media_assets m ON m.id = ph.photo_media_id
+     WHERE ph.is_active AND ph.slug = $1`, [slug]);
+  const program = rows[0];
+  if (!program) return notFoundPage();
+
+  const { rows: videos } = await pool.query(`
+    SELECT v.title, COALESCE(v.slug, v.id::text) AS slug, v.youtube_url, pm.storage_key AS poster_key,
+           COALESCE(v.published_at, v.created_at) AS published_at
+      FROM videos v
+      LEFT JOIN video_files vf ON vf.id = v.video_file_id AND vf.is_complete
+      LEFT JOIN media_assets pm ON pm.id = vf.poster_media_id
+     WHERE v.program_host_id = $1 AND v.status = 'published'
+     ORDER BY COALESCE(v.published_at, v.created_at) DESC, v.id DESC
+     LIMIT 120`, [program.id]);
+
+  const link = cleanUrl(program.link_url);
+  const schedule = program.schedule_text ? `<p class="author-role">${esc(program.schedule_text)}</p>` : '';
+  const head = `<div class="author-head program-head">${programPhoto(program, program.name)}<div><h2>${esc(program.name)}</h2>${schedule}</div></div>`;
+  const about = program.description ? textToHtml(program.description) : '';
+  const button = link ? `<p><a class="program-link" href="${esc(link)}"${/^https?:/i.test(link) ? ' target="_blank" rel="noopener noreferrer"' : ''}>Programa git</a></p>` : '';
+  const cards = videos.map((row) => videoCard(row, formatDate(row.published_at)));
+  const list = cards.length
+    ? `<h2 class="program-episodes-title">Bölümler</h2><div class="video-grid">${cards.join('')}</div>`
+    : emptyState('Bu programın henüz yayımlanmış bölümü yok.');
+
+  return {
+    title: program.program_title,
+    description: program.description ? String(program.description).slice(0, 160) : `${program.program_title} — ${program.name}`,
+    bodyHtml: layout({
+      trail: [{ label: 'Programlar', href: '/programlar' }, { label: program.program_title }],
+      kicker: 'PROGRAM',
+      title: program.program_title,
+      inner: `${head}${about}${button}${list}`
     })
   };
 }
@@ -718,6 +794,7 @@ async function visitorPostForm() {
 const EXACT_ROUTES = {
   '/galeri': listGalleries,
   '/video': listVideos,
+  '/programlar': listPrograms,
   '/yazarlar': listAuthors,
   '/resmi-ilanlar': listAnnouncements,
   '/burclar': listHoroscopes,
@@ -730,6 +807,7 @@ const EXACT_ROUTES = {
 const PREFIX_ROUTES = [
   ['/galeri/', galleryDetail],
   ['/video/', videoDetail],
+  ['/program/', programDetail],
   ['/film/', movieDetail],
   ['/yazi/', columnDetail],
   ['/sayfa/', staticDetail],

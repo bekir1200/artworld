@@ -97,7 +97,7 @@ function programs(data) {
       ? `<a class="bsx-prog" href="${esc(href)}"${/^https:/i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>`
       : `<div class="bsx-prog">${inner}</div>`;
   }).join('');
-  const inner = `${title('PROGRAMLARIMIZ', '/canli-yayin')}`
+  const inner = `${title('PROGRAMLARIMIZ', '/programlar')}`
     + `<div class="bsx-prog-car" data-bsx-carousel>`
     + `<button type="button" class="bsx-arrow bsx-arrow--prev" data-bsx-prev aria-label="Önceki">${ARROW_PREV}</button>`
     + `<div class="bsx-prog-track" data-bsx-track>${cells}</div>`

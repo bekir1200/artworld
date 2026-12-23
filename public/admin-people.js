@@ -26,17 +26,18 @@
       api: '/api/admin/program-hosts',
       kicker: 'ANA SAYFA',
       heading: 'Programcılar',
-      intro: 'Ana sayfada 5’li manşetin hemen altında küçük kartlar halinde görünür. Kayıt yoksa orada haber şeridi gösterilir.',
+      intro: 'Ana sayfada 5’li manşetin hemen altında küçük kartlar halinde görünür; karta tıklanınca programın kendi sayfası açılır. Programın bölümlerini Videolar bölümünden yükleyip “Program” olarak bu programı seçin; o sayfada listelenir.',
       noun: 'programcı',
       fields: [
         { name: 'programTitle', label: 'Program adı', max: 160, required: true },
         { name: 'name', label: 'Programcı adı', max: 120, required: true },
         { name: 'scheduleText', label: 'Yayın günü / saati (isteğe bağlı)', max: 120, placeholder: 'Örn. Hafta içi 10:00' },
-        { name: 'linkUrl', label: 'Tıklanınca açılacak adres (isteğe bağlı)', max: 500, placeholder: '/canli-yayin ya da https://…' }
+        { name: 'linkUrl', label: 'Ek bağlantı (isteğe bağlı; program sayfasında düğme olur)', max: 500, placeholder: '/canli-yayin ya da https://…' },
+        { name: 'description', label: 'Program hakkında (isteğe bağlı; program sayfasında görünür)', max: 2000, textarea: true, wide: true }
       ],
-      toPayload: function (v) { return { name: v.name, programTitle: v.programTitle, scheduleText: v.scheduleText, linkUrl: v.linkUrl }; },
-      fromItem: function (item) { return { name: item.name, programTitle: item.program_title, scheduleText: item.schedule_text || '', linkUrl: item.link_url || '' }; },
-      describe: function (item) { return [item.name, item.schedule_text].filter(Boolean).join(' · '); },
+      toPayload: function (v) { return { name: v.name, programTitle: v.programTitle, scheduleText: v.scheduleText, linkUrl: v.linkUrl, description: v.description }; },
+      fromItem: function (item) { return { name: item.name, programTitle: item.program_title, scheduleText: item.schedule_text || '', linkUrl: item.link_url || '', description: item.description || '' }; },
+      describe: function (item) { return [item.name, item.schedule_text, (item.video_count || 0) + ' video', item.page_url].filter(Boolean).join(' · '); },
       title: function (item) { return item.program_title; }
     }
   ];

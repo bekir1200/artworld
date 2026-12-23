@@ -478,7 +478,7 @@ async function loadColumnists() {
 // 5'li manşetin altındaki programcı paneli.
 async function loadPrograms() {
   const { rows } = await pool.query(`
-    SELECT ph.name, ph.program_title, ph.schedule_text, ph.link_url, m.storage_key
+    SELECT ph.name, ph.program_title, ph.schedule_text, ph.link_url, ph.slug, m.storage_key
       FROM program_hosts ph
       LEFT JOIN media_assets m ON m.id = ph.photo_media_id
      WHERE ph.is_active
@@ -488,7 +488,8 @@ async function loadPrograms() {
     name: row.name,
     program: row.program_title,
     schedule: row.schedule_text || '',
-    href: safeUrl(row.link_url) || null,
+    // Kart programın kendi sayfasını açar (bölümler orada); sayfa adresi yoksa eski bağlantı kullanılır.
+    href: row.slug ? `/program/${encodeURIComponent(row.slug)}` : (safeUrl(row.link_url) || null),
     photo: mediaUrl(row.storage_key)
   }));
 }
