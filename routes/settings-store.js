@@ -16,6 +16,7 @@ const DEFAULTS = {
   'module.photos': 'on',
   'module.videos': 'on',
   'module.announcements': 'on',
+  'module.classifieds': 'on',
   'module.liveButton': 'on',
   'live.url': '',
   'module.weather': 'on',

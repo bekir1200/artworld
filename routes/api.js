@@ -13,7 +13,7 @@ const newAdminModules = [
   require('./columns'), require('./galleries'), require('./videos'), require('./comments'), require('./polls'),
   require('./static-pages'), require('./footer-links'), require('./visitor-posts'), require('./bots'),
   require('./public-api'), require('./dashboard-widgets'), require('./announcements'), require('./horoscope-movies'),
-  require('./settings-ext'), require('./password-reset'), require('./people'), require('./video-files')
+  require('./settings-ext'), require('./password-reset'), require('./people'), require('./video-files'), require('./classifieds')
 ];
 // Shared helpers handed to route modules that live outside this file (function declarations are hoisted).
 const moduleCtx = { sendGmail, gmailCredentials, gmailAccessToken, checkSameOrigin };

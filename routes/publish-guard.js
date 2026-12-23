@@ -8,7 +8,7 @@ const pool = require('../db/pool');
 const PUBLISHERS = new Set(['admin', 'editor_in_chief']);
 const PUBLISHING_STATUSES = new Set(['published', 'scheduled', 'archived']);
 const LIVE_STATUSES = new Set(['published', 'scheduled']);
-const TABLES = new Set(['columns', 'galleries', 'videos', 'announcements', 'static_pages']);
+const TABLES = new Set(['columns', 'galleries', 'videos', 'announcements', 'static_pages', 'classified_ads']);
 
 function forbidden(message) {
   const error = new Error(message);

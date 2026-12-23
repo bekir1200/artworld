@@ -160,6 +160,7 @@
     ['module.photos', 'Foto Galeri', 'toggle'],
     ['module.videos', 'Video Galeri', 'toggle'],
     ['module.announcements', 'Resmi İlanlar', 'toggle'],
+    ['module.classifieds', 'Seri İlanlar', 'toggle'],
     ['module.liveButton', 'Canlı Yayın Butonu', 'toggle'],
     ['live.url', 'Canlı Yayın Bağlantısı', 'link'],
     ['module.weather', 'Hava Durumu', 'toggle'],

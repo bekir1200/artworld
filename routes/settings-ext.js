@@ -13,7 +13,7 @@ const MAX_BODY = 300000;
 const ON_OFF_KEYS = [
   'module.comments', 'module.polls', 'module.visitorPosts', 'module.horoscope', 'module.movies',
   'module.breaking', 'module.strip', 'module.featured', 'module.fx', 'module.columnists',
-  'module.photos', 'module.videos', 'module.announcements', 'module.weather', 'module.prayer',
+  'module.photos', 'module.videos', 'module.announcements', 'module.classifieds', 'module.weather', 'module.prayer',
   'module.local', 'module.popup', 'module.liveButton', 'module.standings',
   'theme.defaultDark', 'cron.botsEnabled'
 ];
@@ -29,7 +29,7 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const LABELS = {
   'module.breaking': 'Son Dakika', 'module.strip': 'Yatay Manşet', 'module.featured': 'Spot',
   'module.fx': 'Döviz Kurları', 'module.columnists': 'Yazarlar', 'module.photos': 'Foto Galeri',
-  'module.videos': 'Video Galeri', 'module.announcements': 'Resmi İlanlar', 'module.weather': 'Hava Durumu',
+  'module.videos': 'Video Galeri', 'module.announcements': 'Resmi İlanlar', 'module.classifieds': 'Seri İlanlar', 'module.weather': 'Hava Durumu',
   'module.prayer': 'Namaz Vakitleri', 'module.local': 'Yerel Haberler', 'module.popup': 'Popup Reklam',
   'module.horoscope': 'Burç Yorumları', 'module.movies': 'Vizyondaki Filmler', 'module.comments': 'Yorumlar',
   'module.polls': 'Anketler', 'module.visitorPosts': 'Ziyaretçi Haberleri',

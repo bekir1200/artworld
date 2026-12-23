@@ -28,6 +28,7 @@ const SOCIAL_KEYS = ['fb', 'x', 'ig', 'yt', 'li', 'tumblr', 'wa', 'tg', 'pin'];
 // MODUL-AYARLARI.md §1 varsayılanları (site_settings'te kayıt yoksa geçerli).
 const SETTING_DEFAULTS = {
   'module.announcements': 'on',
+  'module.classifieds': 'on',
   'module.city': DEFAULT_CITY,
   'blog.1': 'kultur-sanat',
   'blog.2': 'spor',
@@ -274,7 +275,7 @@ async function loadSettings() {
     const { rows } = await pool.query(`
       SELECT setting_key, setting_value
         FROM site_settings
-       WHERE setting_key IN ('logoUrl', 'slogan', 'module.announcements', 'module.city',
+       WHERE setting_key IN ('logoUrl', 'slogan', 'module.announcements', 'module.classifieds', 'module.city',
                              'blog.1', 'blog.2', 'numbered.category', 'tabs.categories', 'popup.hours')
           OR setting_key LIKE 'social.%'`);
     for (const row of rows) settings[row.setting_key] = String(row.setting_value);
@@ -882,6 +883,7 @@ function assemble(raw) {
       slogan: settings.slogan || '',
       social: social.length ? social : [{ key: 'yt', href: YT_DEFAULT }],
       showAnnouncements: settingValue(settings, 'module.announcements') === 'on',
+      showClassifieds: settingValue(settings, 'module.classifieds') === 'on',
       // Üst bardaki CANLI YAYIN düğmesi (Modül Ayarları > Canlı Yayın Butonu / Bağlantısı).
       live: settingValue(settings, 'module.liveButton') === 'off' ? null
         : { href: String(settings['live.url'] || '').trim() || '/canli-yayin' }

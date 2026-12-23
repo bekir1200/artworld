@@ -136,3 +136,25 @@ form :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 35%,transpar
 .program-link{display:inline-block;padding:10px 16px;border-radius:6px;background:#c8102e;color:#fff;font-weight:700}
 .program-link:hover{filter:brightness(1.08)}
 .program-episodes-title{font-size:1.2rem;margin:26px 0 0}
+
+/* Seri ilanlar (/seri-ilanlar): gazete sayfası gibi sütunlu küçük ilanlar */
+.cl-paper{font-family:Georgia,'Times New Roman',serif;margin-top:12px}
+.cl-masthead{display:flex;justify-content:space-between;gap:12px;border-top:3px double var(--ink,#111);border-bottom:1px solid var(--ink,#111);padding:6px 2px;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+.cl-cats{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.cl-cats a{font-family:inherit;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.9rem}
+.cl-cats a:hover{border-color:#c8102e;color:#c8102e}
+.cl-cats small{opacity:.6;margin-left:3px}
+.cl-columns{columns:4 230px;column-gap:22px;column-rule:1px solid var(--line);margin-top:8px}
+.cl-cat{display:contents}
+.cl-cat h2{break-after:avoid;background:#111;color:#fff;font-size:.95rem;letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:6px 8px;margin:0 0 10px}
+.cl-cat h2:not(:first-child){margin-top:6px}
+.cl-ad{break-inside:avoid;border-bottom:1px dashed var(--line);padding:0 0 10px;margin:0 0 10px}
+.cl-ad h3{font-size:1rem;line-height:1.25;margin:0 0 4px;text-transform:uppercase}
+.cl-ad p{font-size:.92rem;line-height:1.4;margin:0 0 4px;white-space:pre-line}
+.cl-ad img{width:100%;height:auto;max-height:200px;object-fit:cover;display:block;margin:4px 0 6px;border-radius:2px}
+.cl-ad .cl-meta{font-size:.88rem}
+.cl-phone{display:inline-block;font-weight:700;font-size:.95rem;color:#c8102e}
+.cl-ad--featured{border:2px solid #111;padding:8px;background:#fffbea}
+.cl-ad--featured h3{font-size:1.1rem}
+.cl-note{margin-top:18px;font-size:.9rem;opacity:.8}
+body.dark .cl-ad--featured,[data-theme="dark"] .cl-ad--featured{background:transparent;border-color:currentColor}

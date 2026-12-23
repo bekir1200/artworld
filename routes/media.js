@@ -79,7 +79,9 @@ async function serveMedia(req, res, pathname, searchParams) {
              -- Yayındaki haberin metnine eklenmiş görseller.
              OR EXISTS (SELECT 1 FROM article_body_media abm JOIN articles a ON a.id = abm.article_id
                          WHERE abm.media_id = m.id AND a.status = 'published' AND a.published_at <= NOW())
-             OR EXISTS (SELECT 1 FROM program_hosts ph WHERE ph.photo_media_id = m.id AND ph.is_active)) AS is_public
+             OR EXISTS (SELECT 1 FROM program_hosts ph WHERE ph.photo_media_id = m.id AND ph.is_active)
+             -- Yayındaki seri ilan fotoğrafları.
+             OR EXISTS (SELECT 1 FROM classified_ads ca WHERE ca.photo_media_id = m.id AND ca.status = 'published')) AS is_public
        FROM media_assets m WHERE m.storage_key = $1`, [match[1]]
   );
   const media = rows[0];

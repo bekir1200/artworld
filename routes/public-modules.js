@@ -424,6 +424,45 @@ async function programDetail(slug) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Seri ilanlar: gazete sayfası gibi sütunlu küçük ilanlar (panelden girilir: routes/classifieds.js)
+// ---------------------------------------------------------------------------
+
+async function listClassifieds() {
+  if (!(await moduleOn('module.classifieds'))) return null;
+  const { CATEGORIES } = require('./classifieds');
+  const { rows } = await pool.query(`
+    SELECT ca.id, ca.category, ca.title, ca.body, ca.phone, ca.price, ca.location, ca.is_featured, m.storage_key
+      FROM classified_ads ca LEFT JOIN media_assets m ON m.id = ca.photo_media_id
+     WHERE ca.status = 'published'
+       AND (ca.starts_at IS NULL OR ca.starts_at <= NOW())
+       AND (ca.ends_at IS NULL OR ca.ends_at > NOW())
+     ORDER BY ca.is_featured DESC, COALESCE(ca.starts_at, ca.created_at) DESC, ca.id DESC`);
+
+  const groups = Object.keys(CATEGORIES).map((key) => ({ key, label: CATEGORIES[key], items: rows.filter((row) => row.category === key) }))
+    .filter((group) => group.items.length);
+  const ad = (row) => {
+    const tel = String(row.phone || '').replace(/[^\d+]/g, '');
+    const photo = row.storage_key ? `<img src="/media/${esc(row.storage_key)}?w=480" alt="" loading="lazy">` : '';
+    const meta = [row.price ? `<b>${esc(row.price)}</b>` : '', row.location ? esc(row.location) : ''].filter(Boolean).join(' · ');
+    return `<article class="cl-ad${row.is_featured ? ' cl-ad--featured' : ''}" id="ilan-${row.id}"><h3>${esc(row.title)}</h3>${photo}${row.body ? `<p>${esc(row.body)}</p>` : ''}${meta ? `<p class="cl-meta">${meta}</p>` : ''}${tel ? `<a class="cl-phone" href="tel:${esc(tel)}">☎ ${esc(row.phone)}</a>` : ''}</article>`;
+  };
+  const today = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'Europe/Istanbul' });
+  const chips = groups.map((group) => `<a href="#${group.key}">${esc(group.label)} <small>${group.items.length}</small></a>`).join('');
+  const columns = groups.map((group) => `<section class="cl-cat"><h2 id="${group.key}">${esc(group.label)}</h2>${group.items.map(ad).join('')}</section>`).join('');
+
+  return {
+    title: 'Seri İlanlar',
+    description: 'Art World TV seri ilanlar: emlak, vasıta, iş ilanları, satılık ve kiralık, hizmet ve diğer küçük ilanlar.',
+    bodyHtml: layout({
+      trail: [{ label: 'Seri İlanlar' }],
+      kicker: 'İLAN',
+      title: 'Seri İlanlar',
+      inner: `<div class="cl-paper"><div class="cl-masthead"><span>${esc(today)}</span><span>${rows.length} ilan</span></div>${chips ? `<nav class="cl-cats" aria-label="İlan kategorileri">${chips}</nav>` : ''}${columns ? `<div class="cl-columns">${columns}</div>` : emptyState('Şu anda yayında seri ilan bulunmuyor.')}<p class="cl-note">İlan vermek için bize ulaşın: <a href="/iletisim">İletişim</a></p></div>`
+    })
+  };
+}
+
 async function listAuthors() {
   // Yazar profilleri (fotoğraf, ünvan, kısa biyografi) ve yazıları; profile bağlı olmayan eski yazılar yazar adına göre.
   const [{ rows: profiles }, { rows }] = await Promise.all([
@@ -795,6 +834,7 @@ const EXACT_ROUTES = {
   '/galeri': listGalleries,
   '/video': listVideos,
   '/programlar': listPrograms,
+  '/seri-ilanlar': listClassifieds,
   '/yazarlar': listAuthors,
   '/resmi-ilanlar': listAnnouncements,
   '/burclar': listHoroscopes,
