@@ -2,7 +2,7 @@ const pool = require('../db/pool');
 
 const ADMIN_ROLES = ['admin', 'editor_in_chief', 'editor'];
 const guard = require('./publish-guard');
-const { assertUsableFile } = require('./video-files');
+const { assertUsableFile, releaseVideoFiles } = require('./video-files');
 const VIDEO_STATUSES = ['draft', 'published', 'scheduled', 'archived'];
 const MAX_INT = 2147483647;
 
@@ -211,7 +211,12 @@ async function updateVideo(user, id, req, res) {
     add('category_id', categoryId);
   }
   if ('youtubeUrl' in body) add('youtube_url', cleanUrl(body.youtubeUrl));
-  if ('videoFileId' in body) add('video_file_id', await assertUsableFile(user, body.videoFileId));
+  let oldFileId = null;
+  if ('videoFileId' in body) {
+    add('video_file_id', await assertUsableFile(user, body.videoFileId));
+    const old = await pool.query('SELECT video_file_id FROM videos WHERE id = $1', [id]);
+    oldFileId = old.rows[0] ? old.rows[0].video_file_id : null;
+  }
   if ('programHostId' in body) add('program_host_id', await cleanProgramId(body.programHostId));
   if ('description' in body) add('description', cleanText(body.description, { max: 5000, field: 'Açıklama' }) || null);
   if ('status' in body) {
@@ -242,12 +247,15 @@ async function updateVideo(user, id, req, res) {
     params
   );
   if (!rowCount) throw httpError(404, 'Video bulunamadı.');
+  if (oldFileId) await releaseVideoFiles([oldFileId]);
   sendJson(res, 200, { video: await fetchVideoById(id) });
 }
 
 async function deleteVideo(id, res) {
-  const { rowCount } = await pool.query('DELETE FROM videos WHERE id = $1', [id]);
-  if (!rowCount) throw httpError(404, 'Video bulunamadı.');
+  const { rows } = await pool.query('DELETE FROM videos WHERE id = $1 RETURNING video_file_id', [id]);
+  if (!rows.length) throw httpError(404, 'Video bulunamadı.');
+  // Yüklenmiş dosya başka bir yerde kullanılmıyorsa diskten/veritabanından da silinir.
+  if (rows[0].video_file_id) await releaseVideoFiles([rows[0].video_file_id]);
   sendJson(res, 200, { ok: true });
 }
 

@@ -29,6 +29,25 @@ function diskPath(storageKey) {
 async function removeDiskFile(storageKey) {
   try { await fs.promises.unlink(diskPath(storageKey)); } catch { /* zaten yok */ }
 }
+// Hiçbir videoya ya da habere bağlı olmayan dosyaları (kayıt + diskteki dosya) siler. Video silindiğinde ya da
+// dosyası değiştirildiğinde eski dosya hemen gider; ids verilmezse 1 günden eski tüm sahipsiz dosyalar temizlenir
+// (yüklenip hiç kaydedilmemiş ya da haberden kaldırılmış videolar).
+async function releaseVideoFiles(ids) {
+  const list = ids ? [...new Set(ids.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))] : null;
+  if (list && !list.length) return 0;
+  const { rows } = await pool.query(
+    `DELETE FROM video_files f
+      WHERE f.is_complete
+        AND ${list ? 'f.id = ANY($1::bigint[])' : "f.created_at < NOW() - INTERVAL '1 day'"}
+        AND NOT EXISTS (SELECT 1 FROM videos v WHERE v.video_file_id = f.id)
+        AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.video_file_id = f.id)
+      RETURNING f.storage_key, f.storage`,
+    list ? [list] : []
+  );
+  for (const row of rows) if (row.storage === 'disk' && DISK) await removeDiskFile(row.storage_key);
+  return rows.length;
+}
+
 const TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
 function sendJson(res, status, data) {
@@ -95,6 +114,7 @@ async function start(user, req, res) {
   const stale = await pool.query(
     "DELETE FROM video_files WHERE NOT is_complete AND created_at < NOW() - INTERVAL '1 day' RETURNING storage_key, storage");
   for (const row of stale.rows) if (row.storage === 'disk' && DISK) await removeDiskFile(row.storage_key);
+  await releaseVideoFiles();
   const storageKey = `${randomBytes(20).toString('hex')}.${TYPES[mime]}`;
   if (DISK) {
     await fs.promises.mkdir(DISK_DIR, { recursive: true });
@@ -192,4 +212,4 @@ async function assertUsableFile(user, value) {
   return id;
 }
 
-module.exports = { handle, assertUsableFile, CHUNK_SIZE, diskPath };
+module.exports = { handle, assertUsableFile, releaseVideoFiles, CHUNK_SIZE, diskPath };
