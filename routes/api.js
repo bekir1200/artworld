@@ -315,7 +315,7 @@ function validateStaff(input, { creating = false } = {}) {
   if (creating && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Geçerli bir e-posta adresi girin.');
   if (creating && (displayName.length < 1 || displayName.length > 100)) throw new HttpError(400, 'Ad 1-100 karakter olmalı.');
   if (creating && !Object.hasOwn(roles, role)) throw new HttpError(400, 'Geçerli bir personel rolü seçin.');
-  if (creating && (password.length < 14 || password.length > 256)) throw new HttpError(400, 'Parola 14-256 karakter olmalı.');
+  if (creating && (password.length < 6 || password.length > 256)) throw new HttpError(400, 'Parola 6-256 karakter olmalı.');
   return { email, displayName, role, password };
 }
 
@@ -389,7 +389,7 @@ async function adminUsers(user, req, res, method, pathname) {
       }
       let passwordHash = null;
       if (input.password !== undefined) {
-        if (typeof input.password !== 'string' || input.password.length < 14 || input.password.length > 256) throw new HttpError(400, 'Parola 14-256 karakter olmalı.');
+        if (typeof input.password !== 'string' || input.password.length < 6 || input.password.length > 256) throw new HttpError(400, 'Parola 6-256 karakter olmalı.');
         passwordHash = await hashPassword(input.password);
       }
       const { rows: updated } = await client.query(

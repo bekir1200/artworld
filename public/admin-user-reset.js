@@ -44,7 +44,7 @@
   passwordInput.name = 'password';
   passwordInput.type = 'password';
   passwordInput.required = true;
-  passwordInput.minLength = 14;
+  passwordInput.minLength = 6;
   passwordInput.maxLength = 256;
   passwordInput.autocomplete = 'new-password';
   passwordLabel.appendChild(passwordInput);
@@ -55,7 +55,7 @@
   confirmInput.name = 'passwordConfirm';
   confirmInput.type = 'password';
   confirmInput.required = true;
-  confirmInput.minLength = 14;
+  confirmInput.minLength = 6;
   confirmInput.maxLength = 256;
   confirmInput.autocomplete = 'new-password';
   confirmLabel.appendChild(confirmInput);
@@ -131,8 +131,8 @@
       userSelect.focus();
       return;
     }
-    if (password.length < 14 || password.length > 256) {
-      setFeedback('Parola 14-256 karakter olmalı.');
+    if (password.length < 6 || password.length > 256) {
+      setFeedback('Parola 6-256 karakter olmalı.');
       passwordInput.focus();
       return;
     }

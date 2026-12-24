@@ -13,7 +13,7 @@ async function main() {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Geçerli bir e-posta adresi girin.');
     if (!displayName || displayName.length > 100) throw new Error('Ad 1-100 karakter olmalı.');
-    if (!password || password.length < 14) throw new Error('ADMIN_PASSWORD ortam değişkeni en az 14 karakter olmalı.');
+    if (!password || password.length < 6) throw new Error('ADMIN_PASSWORD ortam değişkeni en az 6 karakter olmalı.');
 
     const passwordHash = await hashPassword(password);
     const result = await pool.query(

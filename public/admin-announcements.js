@@ -29,6 +29,29 @@
     return date.toLocaleString('tr-TR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
   }
 
+  // Kayıt "Yayında" olsa bile sitede görünüp görünmediğini tarihlere göre söyler.
+  function liveState(item){
+    const now = Date.now();
+    if (item.status === 'published' && item.publish_at && new Date(item.publish_at).getTime() > now) {
+      return { label:`Planlı · ${formatDateTime(item.publish_at)}`, pill:'review-pill' };
+    }
+    if (item.status === 'published' && item.ends_at && new Date(item.ends_at).getTime() <= now) {
+      return { label:'Süresi doldu', pill:'pill' };
+    }
+    return { label:STATUS_LABELS[item.status] || item.status, pill:STATUS_PILL[item.status] || '' };
+  }
+
+  function savedMessage(payload, isEdit){
+    const base = isEdit ? 'İlan güncellendi.' : 'İlan kaydedildi.';
+    if (payload.status === 'draft') {
+      return `${base} Taslak olarak duruyor; sitede görünmesi için Durum'u "Yayında" seçip kaydedin ya da listeden "Yayınla"ya basın.`;
+    }
+    if (payload.status === 'published' && payload.publishAt && new Date(payload.publishAt).getTime() > Date.now()) {
+      return `${base} Yayın başlangıcı ileri bir tarih olduğu için ${formatDateTime(payload.publishAt)} tarihinde sitede görünecek. Hemen görünsün isterseniz Yayın başlangıcını boş bırakın.`;
+    }
+    return `${base} Sitede yayında.`;
+  }
+
   function formatRange(item){
     if (!item.publish_at && !item.ends_at) return 'Süresiz';
     return `${formatDateTime(item.publish_at)} – ${formatDateTime(item.ends_at)}`;
@@ -129,7 +152,8 @@
     ui.form.appendChild(el('label', null, [document.createTextNode('İlan no'), ui.fields.ilanNo]));
     ui.form.appendChild(el('label', { className:'form-wide' }, [document.createTextNode('Metin'), ui.fields.body]));
     ui.form.appendChild(el('label', { className:'form-wide' }, [document.createTextNode('Ek dosya URL'), ui.fields.attachmentUrl]));
-    ui.form.appendChild(el('label', null, [document.createTextNode('Yayın başlangıcı'), ui.fields.publishAt]));
+    ui.form.appendChild(el('label', null, [document.createTextNode('Yayın başlangıcı'), ui.fields.publishAt,
+      el('small', { text:'Boş bırakırsanız kaydettiğiniz anda yayına girer.' })]));
     ui.form.appendChild(el('label', null, [document.createTextNode('Bitiş'), ui.fields.endsAt]));
     ui.form.appendChild(el('label', null, [document.createTextNode('Durum'), ui.fields.status]));
     ui.form.appendChild(ui.submit);
@@ -182,7 +206,7 @@
           body: JSON.stringify(payload)
         });
         resetForm();
-        setFeedback(isEdit ? 'İlan güncellendi.' : 'İlan kaydedildi.', false);
+        setFeedback(savedMessage(payload, isEdit), false);
         await loadItems();
       } catch (error) {
         setFeedback(error.message, true);
@@ -263,7 +287,7 @@
           el('strong', { text:item.title }),
           el('small', { text:`İlan no: ${item.ilan_no || '—'}` })
         ]),
-        el('span', { className:`pill ${STATUS_PILL[item.status] || ''}`.trim(), text:STATUS_LABELS[item.status] || item.status }),
+        (() => { const st = liveState(item); return el('span', { className:`pill ${st.pill}`.trim(), text:st.label }); })(),
         el('time', { datetime: item.publish_at || '', text: formatRange(item) }),
         toggleButton
       ];

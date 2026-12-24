@@ -23,12 +23,12 @@
     <div class="login-main">
       <section class="login-card" aria-labelledby="reset-title">
         <h1 id="reset-title">Yeni Parola</h1>
-        <p class="login-intro">Yeni parolanızı belirleyin. Parola en az 14 karakter olmalıdır.</p>
+        <p class="login-intro">Yeni parolanızı belirleyin. Parola en az 6 karakter olmalıdır.</p>
         <form id="login-form" data-mode="reset" novalidate>
           <label for="login-password">Yeni parola</label>
-          <input id="login-password" name="password" type="password" autocomplete="new-password" required minlength="14" maxlength="256">
+          <input id="login-password" name="password" type="password" autocomplete="new-password" required minlength="6" maxlength="256">
           <label for="login-password-confirm">Yeni parola (tekrar)</label>
-          <input id="login-password-confirm" name="passwordConfirm" type="password" autocomplete="new-password" required minlength="14" maxlength="256">
+          <input id="login-password-confirm" name="passwordConfirm" type="password" autocomplete="new-password" required minlength="6" maxlength="256">
           <p class="login-error" id="login-error" role="alert" aria-live="polite"></p>
           <button class="primary-action login-submit" type="submit">Parolayı kaydet</button>
         </form>
@@ -38,6 +38,6 @@
       <a class="back-link" href="/giris">Giriş ekranına dön</a>
     </div>
   </main>
-  <script src="password-reset.js" defer></script>
+  <script src="password-reset.js?v=20261224" defer></script>
 </body>
 </html>

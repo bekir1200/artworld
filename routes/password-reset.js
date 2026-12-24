@@ -3,7 +3,7 @@ const pool = require('../db/pool');
 const { clientIp } = require('./client-ip');
 const { hashPassword } = require('../auth/password');
 
-const MIN_PASSWORD = 14;
+const MIN_PASSWORD = 6;
 const MAX_PASSWORD = 256;
 const MAX_BODY_BYTES = 10 * 1024;
 const TOKEN_TTL_MS = 60 * 60_000;

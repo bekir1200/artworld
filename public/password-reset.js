@@ -92,8 +92,8 @@
       var password = form.elements.password.value;
       var confirmation = form.elements.passwordConfirm.value;
 
-      if (password.length < 14 || password.length > 256) {
-        showError('Parola 14-256 karakter olmalı.');
+      if (password.length < 6 || password.length > 256) {
+        showError('Parola 6-256 karakter olmalı.');
         form.elements.password.focus();
         return;
       }

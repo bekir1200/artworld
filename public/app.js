@@ -610,7 +610,7 @@ async function refreshAdminUsers() {
     const active = document.createElement('input'); active.type = 'checkbox'; active.name = 'isActive'; active.checked = person.is_active; active.setAttribute('aria-label', `${person.display_name} hesabı etkin`);
     activeLabel.append(active, document.createTextNode(' Etkin'));
     const password = document.createElement('label'); password.textContent = 'Yeni parola (isteğe bağlı)';
-    const passwordInput = document.createElement('input'); passwordInput.type = 'password'; passwordInput.name = 'password'; passwordInput.minLength = 14; passwordInput.maxLength = 256; passwordInput.autocomplete = 'new-password'; password.append(passwordInput);
+    const passwordInput = document.createElement('input'); passwordInput.type = 'password'; passwordInput.name = 'password'; passwordInput.minLength = 6; passwordInput.maxLength = 256; passwordInput.autocomplete = 'new-password'; password.append(passwordInput);
     const save = document.createElement('button'); save.className = 'secondary-action'; save.type = 'submit'; save.textContent = 'Değişiklikleri kaydet';
     const feedback = document.createElement('p'); feedback.className = 'form-feedback'; feedback.setAttribute('role', 'status');
     const self = Number(person.id) === Number(window.currentAdminUserId);
