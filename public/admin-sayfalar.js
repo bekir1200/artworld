@@ -12,7 +12,8 @@
 
   const state = {
     pages: [],
-    busy: false
+    busy: false,
+    editingId: null
   };
 
   const refs = {};
@@ -92,13 +93,17 @@
     ]);
     refs.contentInput = el('textarea', { name: 'content', rows: 6, maxlength: 100000 });
     refs.submitButton = el('button', { className: 'primary-action', type: 'submit', text: 'Sayfayı kaydet' });
+    refs.cancelButton = el('button', { className: 'secondary-action', type: 'button', text: 'Vazgeç', onclick: () => stopEditing() });
+    refs.cancelButton.style.display = 'none';
+    refs.formTitle = el('h4', { className: 'form-wide', text: 'Yeni sayfa' });
 
     const form = el('form', { className: 'admin-form-grid' }, [
+      refs.formTitle,
       el('label', null, ['Sayfa başlığı', refs.titleInput]),
       el('label', null, ['Slug (adres, opsiyonel)', refs.slugInput]),
       el('label', null, ['Yayın durumu', refs.statusSelect]),
       el('label', { className: 'form-wide' }, ['İçerik', refs.contentInput]),
-      refs.submitButton
+      el('div', { className: 'form-wide dialog-actions', style: 'display:flex;gap:8px;flex-wrap:wrap' }, [refs.submitButton, refs.cancelButton])
     ]);
     form.addEventListener('submit', onCreate);
     refs.form = form;
@@ -144,20 +149,28 @@
 
     state.pages.forEach((page) => {
       const status = STATUS_TEXT[page.status] ? page.status : 'draft';
-      const row = el('div', { className: 'table-row' }, [
+      const row = el('div', { className: 'table-row page-row' }, [
         el('span', { className: `status-dot ${status}` }),
-        el('div', null, [
+        el('div', { className: 'managed-identity' }, [
           el('strong', { text: page.title || '' }),
           el('small', { text: page.slug ? `/${page.slug}` : '' })
         ]),
         el('span', { className: `pill ${STATUS_PILL[status]}`, text: STATUS_TEXT[status] }),
         el('time', { text: formatDate(page.updated_at) }),
-        el('button', {
-          className: 'secondary-action',
-          type: 'button',
-          text: 'Sil',
-          onclick: () => onDelete(page)
-        })
+        el('div', { style: 'display:flex;gap:6px;justify-content:flex-end' }, [
+          el('button', {
+            className: 'secondary-action',
+            type: 'button',
+            text: 'Düzenle',
+            onclick: () => startEditing(page)
+          }),
+          el('button', {
+            className: 'secondary-action',
+            type: 'button',
+            text: 'Sil',
+            onclick: () => onDelete(page)
+          })
+        ])
       ]);
       refs.list.appendChild(row);
     });
@@ -179,6 +192,38 @@
     }
   }
 
+  async function startEditing(page){
+    if(state.busy) return;
+    setBusy(true);
+    try {
+      const data = await api(`${API}/${encodeURIComponent(page.id)}`);
+      const full = data && data.page ? data.page : page;
+      state.editingId = full.id;
+      refs.titleInput.value = full.title || '';
+      refs.slugInput.value = full.slug || '';
+      refs.statusSelect.value = STATUS_TEXT[full.status] ? full.status : 'draft';
+      refs.contentInput.value = full.content || '';
+      refs.formTitle.textContent = `Düzenleniyor: ${full.title || ''}`;
+      refs.submitButton.textContent = 'Değişiklikleri kaydet';
+      refs.cancelButton.style.display = '';
+      showFeedback('', false);
+      refs.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch(error){
+      showFeedback(error.message, true);
+    } finally {
+      setBusy(false);
+    }
+    refs.titleInput.focus({ preventScroll: true });
+  }
+
+  function stopEditing(){
+    state.editingId = null;
+    refs.form.reset();
+    refs.formTitle.textContent = 'Yeni sayfa';
+    refs.submitButton.textContent = 'Sayfayı kaydet';
+    refs.cancelButton.style.display = 'none';
+  }
+
   async function onCreate(event){
     event.preventDefault();
     if(state.busy) return;
@@ -197,11 +242,18 @@
       status: refs.statusSelect.value
     };
 
+    const editingId = state.editingId;
     setBusy(true);
     try {
-      await api(API, { method: 'POST', body });
-      refs.form.reset();
-      showFeedback('Sayfa kaydedildi.', false);
+      if(editingId){
+        await api(`${API}/${encodeURIComponent(editingId)}`, { method: 'PATCH', body });
+        stopEditing();
+        showFeedback('Sayfa güncellendi.', false);
+      } else {
+        await api(API, { method: 'POST', body });
+        refs.form.reset();
+        showFeedback('Sayfa kaydedildi.', false);
+      }
       await load();
     } catch(error){
       showFeedback(error.message, true);
@@ -218,6 +270,7 @@
     setBusy(true);
     try {
       await api(`${API}/${encodeURIComponent(page.id)}`, { method: 'DELETE' });
+      if(state.editingId === page.id) stopEditing();
       showFeedback('Sayfa silindi.', false);
       await load();
     } catch(error){

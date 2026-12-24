@@ -153,6 +153,13 @@ async function handle(user, req, res, method, pathname, url){
       const match = /^\/([^/]+)$/.exec(rest);
       if(match){
         const id = parsePageId(match[1]);
+        if(method === 'GET'){
+          const { rows } = await pool.query(
+            'SELECT id, title, slug, content, status, updated_at, created_at FROM static_pages WHERE id = $1', [id]);
+          if(!rows[0]) throw httpError(404, 'Sayfa bulunamadı.');
+          sendJson(res, 200, { page: rows[0] });
+          return true;
+        }
         if(method === 'PATCH'){
           const body = ensureObject(await readJson(req));
           await updatePage(user, id, body);
