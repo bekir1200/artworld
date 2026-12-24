@@ -81,7 +81,9 @@ async function serveMedia(req, res, pathname, searchParams) {
                          WHERE abm.media_id = m.id AND a.status = 'published' AND a.published_at <= NOW())
              OR EXISTS (SELECT 1 FROM program_hosts ph WHERE ph.photo_media_id = m.id AND ph.is_active)
              -- Yayındaki seri ilan fotoğrafları.
-             OR EXISTS (SELECT 1 FROM classified_ads ca WHERE ca.photo_media_id = m.id AND ca.status = 'published')) AS is_public
+             OR EXISTS (SELECT 1 FROM classified_ads ca WHERE ca.photo_media_id = m.id AND ca.status = 'published')
+             -- Site ayarlarında kullanılan görseller (Site kimliğindeki logo vb.).
+             OR EXISTS (SELECT 1 FROM site_settings ss WHERE ss.setting_value = '/media/' || m.storage_key)) AS is_public
        FROM media_assets m WHERE m.storage_key = $1`, [match[1]]
   );
   const media = rows[0];
