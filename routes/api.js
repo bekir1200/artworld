@@ -1449,7 +1449,15 @@ async function handleApi(req, res, pathname, url) {
       requireRole(user, integrationRoles);
       if (req.method === 'GET') {
         const { rows } = await pool.query('SELECT setting_key, setting_value FROM site_settings');
-        return sendJson(res, 200, Object.fromEntries(rows.map((row) => [row.setting_key, row.setting_value])));
+        const saved = Object.fromEntries(rows.map((row) => [row.setting_key, row.setting_value]));
+        // Panelde hiç kaydedilmemiş künye alanları sitede config/site-profile.js'teki değerlerle görünür;
+        // form boş gelmesin diye aynı değerler burada da doldurulur.
+        const siteProfile = require('../config/site-profile');
+        for (const key of ['publisher', 'representative', 'editorInChief', 'address', 'phone', 'website', 'uets', 'hostingProvider', 'hostingAddress']) {
+          if (!saved[key] && typeof siteProfile[key] === 'string') saved[key] = siteProfile[key];
+        }
+        if (!saved.emails && Array.isArray(siteProfile.emails)) saved.emails = siteProfile.emails.join(', ');
+        return sendJson(res, 200, saved);
       }
       if (req.method === 'PUT') {
         checkSameOrigin(req);
