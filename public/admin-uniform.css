@@ -1,0 +1,27 @@
+/* Yönetim paneli tek yazı ölçüsü: her sekmede satır başlığı, açıklama, tarih, form ve düğme aynı boyutta.
+   Kontrol paneli (genel) kendi kart düzenini korur. En son yüklenir; #dashboard ile önceki kuralların üstüne çıkar. */
+#dashboard .admin-content:not([data-panel="genel"]) {
+  --au-title: 15px;
+  --au-text: 14px;
+  --au-meta: 13px;
+  --au-control: 13px;
+  --au-button: 13px;
+}
+/* Satır başlıkları */
+#dashboard .admin-content:not([data-panel="genel"]) :is(strong, b) { font-size: var(--au-title); font-weight: 700; line-height: 1.35; }
+#dashboard .admin-content:not([data-panel="genel"]) .table-heading strong { font-size: var(--au-text); }
+#dashboard .admin-content:not([data-panel="genel"]) h4 { font-size: 16px; line-height: 1.3; }
+/* Gövde metni */
+#dashboard .admin-content:not([data-panel="genel"]) :is(p, span, a) { font-size: var(--au-text); line-height: 1.5; }
+/* Açıklama, tarih ve yardım satırları */
+#dashboard .admin-content:not([data-panel="genel"]) :is(small, time, .managed-identity span) { font-size: var(--au-meta); line-height: 1.45; }
+/* Form ve düğmeler */
+#dashboard .admin-content:not([data-panel="genel"]) label { font-size: var(--au-meta); }
+#dashboard .admin-content:not([data-panel="genel"]) :is(input, select, textarea) { font-size: var(--au-control); }
+#dashboard .admin-content:not([data-panel="genel"]) button { font-size: var(--au-button); }
+#dashboard .admin-content:not([data-panel="genel"]) :is(button, label) :is(span, b, strong) { font-size: inherit; }
+/* Kendi ölçüsü olanlar */
+#dashboard .admin-content:not([data-panel="genel"]) :is(.pill, [class*="-pill"], .mod-badge) { font-size: 10.5px; line-height: 1.2; }
+#dashboard .admin-content:not([data-panel="genel"]) .section-kicker { font-size: 11px; }
+#dashboard .admin-content:not([data-panel="genel"]) .panel-intro h3 { font-size: 20px; }
+#dashboard .admin-content:not([data-panel="genel"]) .workflow > div b { font-size: 22px; line-height: 1.15; }
