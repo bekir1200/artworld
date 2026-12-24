@@ -302,8 +302,12 @@ function renderAdSlot(ad, fallbackTitle = 'Markanızı doğru kitleyle buluştur
     const mobileSource = srcset(mobile); const desktopSource = srcset(desktop);
     // Ana sayfa yan rayları dar (en fazla 160px) ve sayfanın en üstünde: hemen yüklenir.
     const rail = placement === 'home-rail-left' || placement === 'home-rail-right';
+    // Ana sayfanın üst bandı da ilk ekranda: hemen yüklenir. Genişlik/yükseklik verilir ki görsel gelince
+    // altındaki manşet aşağı kaymasın (düzen kayması / CLS).
+    const eager = rail || placement === 'home-leaderboard';
+    const dims = (item) => (item && Number(item.width) > 0 && Number(item.height) > 0 ? ` width="${Number(item.width)}" height="${Number(item.height)}"` : '');
     const imageSizes = rail ? '160px' : '(max-width: 680px) calc(100vw - 30px), (max-width: 900px) calc(100vw - 36px), 1192px';
-    const picture = `<picture>${mobileSource ? `<source media="(max-width: 680px)" srcset="${mobileSource}" sizes="${imageSizes}">` : ''}${desktopSource ? `<source media="(min-width: 681px)" srcset="${desktopSource}" sizes="${imageSizes}">` : ''}<img src="/media/${escapeHtml(fallback.storage_key || '')}" alt="${escapeHtml(ad.alt_text || ad.headline)}" loading="${rail ? 'eager' : 'lazy'}" data-ad-creative-image></picture>`;
+    const picture = `<picture>${mobileSource ? `<source media="(max-width: 680px)" srcset="${mobileSource}" sizes="${imageSizes}"${dims(mobile[0])}>` : ''}${desktopSource ? `<source media="(min-width: 681px)" srcset="${desktopSource}" sizes="${imageSizes}"${dims(desktop[0])}>` : ''}<img src="/media/${escapeHtml(fallback.storage_key || '')}" alt="${escapeHtml(ad.alt_text || ad.headline)}"${dims(fallback)} loading="${eager ? 'eager' : 'lazy'}" data-ad-creative-image></picture>`;
     return `<div class="ad-slot delivered-ad ad-placement-${escapeHtml(placement)} ${placement === 'home-leaderboard' ? 'ad-banner' : ''}" data-ad-impression="/api/ads/${ad.id}/impression?placement=${encodeURIComponent(placement)}" data-ad-variants="${escapeHtml(JSON.stringify(tracking))}"><span>REKLAM</span><a data-ad-click href="/api/ads/${ad.id}/click?placement=${encodeURIComponent(placement)}" rel="sponsored">${picture}<b>${escapeHtml(ad.headline)}</b></a></div>`;
   }
   // Aktif reklam yoksa alan hiç basılmaz: örnek/yer tutucu görsel gerçek reklam sanılıyordu.

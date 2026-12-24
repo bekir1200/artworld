@@ -173,6 +173,8 @@
 .bsx-prog-track {
   display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
   scroll-behavior: smooth; scrollbar-width: none; -ms-overflow-style: none; padding: 2px;
+  /* Iç boşlukla aynı snap boşluğu: yoksa tarayıcı açılışta kaydırıcıyı 2px kaydırır ve Chrome LCP ölçümünü keser. */
+  scroll-padding-inline: 2px;
 }
 .bsx-prog-track::-webkit-scrollbar { display: none; }
 .bsx-prog {
