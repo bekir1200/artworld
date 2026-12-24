@@ -27,12 +27,25 @@
         return res;
       });
   }
-  // Tarayıcının push servisi kapalıysa (Brave'de varsayılan) anlaşılır bir mesaj verir.
+  // Abonelik hatasını anlaşılır hale getirir; asıl hata metni de sona eklenir (sorun giderirken gerekir).
   function friendlyError(error) {
-    if (navigator.brave) {
-      return new Error('Brave tarayıcıda bildirimler varsayılan olarak kapalı. brave://settings/privacy adresinde "Anlık mesajlaşma için Google hizmetlerini kullan" (Use Google services for push messaging) seçeneğini açıp tarayıcıyı yeniden başlatın, sonra zile tekrar basın.');
+    var detail = error ? [error.name, error.message].filter(Boolean).join(': ') : '';
+    var pushServiceOff = error && (error.name === 'AbortError' || /push service|registration failed/i.test(error.message || ''));
+    if (typeof console !== 'undefined') console.warn('Bildirim aboneliği oluşturulamadı:', error);
+    if (navigator.brave && pushServiceOff) {
+      return new Error('Brave\'de bildirim servisi kapalı görünüyor. brave://settings/privacy adresinde "Use Google services for push messaging" seçeneğini açın, Brave\'i tamamen kapatıp açın ve zile tekrar basın. (' + detail + ')');
     }
-    return new Error('Bu tarayıcıda bildirim aboneliği oluşturulamadı' + (error && error.message ? ' (' + error.message + ')' : '') + '. Chrome, Edge veya Firefox ile deneyin.');
+    return new Error('Bildirim aboneliği oluşturulamadı' + (detail ? ' (' + detail + ')' : '') + '.');
+  }
+  // Eski bir anahtarla kalmış abonelik varsa (InvalidStateError) onu silip yeniden dener.
+  function createSubscription(reg, key) {
+    var options = { userVisibleOnly: true, applicationServerKey: keyBytes(key) };
+    return reg.pushManager.subscribe(options).catch(function (error) {
+      if (!error || error.name !== 'InvalidStateError') throw error;
+      return reg.pushManager.getSubscription()
+        .then(function (old) { return old ? old.unsubscribe() : null; })
+        .then(function () { return reg.pushManager.subscribe(options); });
+    });
   }
   function registration() {
     return navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () { return navigator.serviceWorker.ready; });
@@ -54,8 +67,7 @@
       var key = parts[1] && parts[1].publicKey;
       if (!key) throw new Error('Bildirim anahtarı alınamadı.');
       return reg.pushManager.getSubscription().then(function (existing) {
-        return existing || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
-          .catch(function (error) { throw friendlyError(error); });
+        return existing || createSubscription(reg, key).catch(function (error) { throw friendlyError(error); });
       });
     }).then(function (sub) {
       return post('/api/push/subscribe', { subscription: sub.toJSON() }).then(function () { return sub; });

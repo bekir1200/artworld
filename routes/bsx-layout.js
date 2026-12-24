@@ -73,7 +73,7 @@ function head(title, description) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/bsx-base.css?v=20261224">
-<link rel="stylesheet" href="/bsx-sections-1.css">
+<link rel="stylesheet" href="/bsx-sections-1.css?v=20261224">
 <link rel="stylesheet" href="/bsx-sections-2.css">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
 </head><body class="bsx">`;
@@ -129,7 +129,7 @@ function popup(adHtml, hours) {
 }
 
 function scripts() {
-  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/push-client.js?v=20261224c" defer></script><script src="/bsx.js?v=20261224c" defer></script><script src="/site-modules.js" defer></script></body></html>`;
+  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/push-client.js?v=20261224d" defer></script><script src="/bsx.js?v=20261224c" defer></script><script src="/site-modules.js" defer></script></body></html>`;
 }
 
 module.exports = { head, topbar, header, footer, popup, scripts };
