@@ -522,3 +522,5 @@ body:has(.dashboard-page) .dashboard-page{width:min(100rem,calc(100% - 3rem))}
 .push-preview{display:flex;gap:12px;align-items:flex-start;max-width:420px;padding:12px 14px;border:1px solid var(--line,#e5e7eb);border-radius:12px;background:#f9fafb;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .push-preview img{border-radius:8px;flex:none}.push-preview div{display:grid;gap:2px;min-width:0}.push-preview strong{font-size:14px;overflow-wrap:anywhere}.push-preview span{font-size:13px;color:#4b5563;overflow-wrap:anywhere}
 .push-device-row span{font-size:13px;color:var(--muted,#6b7280)}
+.push-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start;padding:12px 14px;border-bottom:1px solid #f0f2f3}
+.push-history-row .managed-identity{display:grid;gap:4px;min-width:0}.push-history-row strong{overflow-wrap:anywhere}.push-history-row small{color:var(--muted);line-height:1.45}

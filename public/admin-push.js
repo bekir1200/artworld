@@ -152,7 +152,7 @@
       var detail = [formatDate(h.created_at), kind, h.sent_by_name || '', progress,
         h.click_count + ' tıklama', h.removed_count ? h.removed_count + ' eski abone silindi' : '', h.failed_count ? h.failed_count + ' hata' : '']
         .filter(Boolean).join(' · ');
-      ui.list.appendChild(el('div', { className: 'table-row' }, [
+      ui.list.appendChild(el('div', { className: 'push-history-row' }, [
         el('div', { className: 'managed-identity' }, [el('strong', { text: h.title }), el('small', { text: detail })]),
         el('span', { className: 'pill ' + (h.status === 'sending' ? 'review-pill' : (h.is_test ? 'draft-pill' : 'live-pill')), text: h.status === 'sending' ? 'Gönderiliyor' : kind })
       ]));
