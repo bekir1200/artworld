@@ -65,9 +65,14 @@ function head(title, description) {
 <meta name="description" content="${d}">
 <title>${t}</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#e02424">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Art World">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="/bsx-base.css">
+<link rel="stylesheet" href="/bsx-base.css?v=20261224">
 <link rel="stylesheet" href="/bsx-sections-1.css">
 <link rel="stylesheet" href="/bsx-sections-2.css">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
@@ -101,7 +106,7 @@ function header(site, nav) {
   const liveAttrs = liveExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
   const liveBtn = liveHref ? `<a class="bsx-live-btn" href="${esc(liveHref)}"${liveAttrs}><span class="bsx-live-dot" aria-hidden="true"></span>CANLI YAYIN</a>` : '';
 
-  return `<header class="bsx-header"><div class="bsx-wrap bsx-header-in">${logoHtml(site, 'bsx-logo', 64)}<nav class="bsx-nav" aria-label="Ana menü">${navHtml}</nav><div class="bsx-header-tools">${liveBtn}${annBtn}${adsBtn}<a class="bsx-icon-btn" href="/arama" aria-label="Ara" title="Ara"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a><button class="bsx-icon-btn" type="button" data-bsx-theme aria-pressed="false" aria-label="Koyu tema" title="Koyu tema"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="bsx-icon-btn bsx-burger" type="button" data-bsx-menu aria-expanded="false" aria-label="Menü"><span aria-hidden="true">☰</span></button></div></div><div class="bsx-mobile"><div class="bsx-wrap bsx-mobile-in">${mobileHtml}${annMobile}${adsMobile}</div></div></header>`;
+  return `<header class="bsx-header"><div class="bsx-wrap bsx-header-in">${logoHtml(site, 'bsx-logo', 64)}<nav class="bsx-nav" aria-label="Ana menü">${navHtml}</nav><div class="bsx-header-tools">${liveBtn}${annBtn}${adsBtn}<button class="bsx-icon-btn bsx-bell" type="button" data-bsx-push hidden aria-pressed="false" aria-label="Bildirimleri aç" title="Bildirimleri aç"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 21a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><a class="bsx-icon-btn" href="/arama" aria-label="Ara" title="Ara"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a><button class="bsx-icon-btn" type="button" data-bsx-theme aria-pressed="false" aria-label="Koyu tema" title="Koyu tema"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="bsx-icon-btn bsx-burger" type="button" data-bsx-menu aria-expanded="false" aria-label="Menü"><span aria-hidden="true">☰</span></button></div></div><div class="bsx-mobile"><div class="bsx-wrap bsx-mobile-in">${mobileHtml}${annMobile}${adsMobile}</div></div></header>`;
 }
 
 function footer(site, footerData) {
@@ -124,7 +129,7 @@ function popup(adHtml, hours) {
 }
 
 function scripts() {
-  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/bsx.js?v=20261224b" defer></script><script src="/site-modules.js" defer></script></body></html>`;
+  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/push-client.js?v=20261224c" defer></script><script src="/bsx.js?v=20261224c" defer></script><script src="/site-modules.js" defer></script></body></html>`;
 }
 
 module.exports = { head, topbar, header, footer, popup, scripts };

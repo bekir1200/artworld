@@ -354,8 +354,61 @@
     });
   }
 
+  // Kısa bilgi kutusu (zil düğmesi mesajları).
+  var toastTimer = null;
+  function toast(message) {
+    var box = document.querySelector('.bsx-toast');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'bsx-toast';
+      box.setAttribute('role', 'status');
+      box.setAttribute('aria-live', 'polite');
+      document.body.appendChild(box);
+    }
+    box.textContent = message;
+    box.classList.add('is-open');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.classList.remove('is-open'); }, 6000);
+  }
+
+  // Zil: son dakika bildirimlerine abone olma / çıkma (public/push-client.js).
+  function initPush(btn) {
+    var api = window.awPush;
+    if (!api) return;
+    var iosNeedsHome = api.isIos() && !api.standalone() && !api.supported();
+    if (!api.supported() && !iosNeedsHome) return;
+    btn.hidden = false;
+    var busy = false;
+    function setState(on) {
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.classList.toggle('is-on', on);
+      var label = on ? 'Bildirimler açık' : 'Bildirimleri aç';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    }
+    if (api.supported()) api.getSubscription().then(function (sub) { setState(Boolean(sub)); }, function () {});
+    btn.addEventListener('click', function () {
+      if (busy) return;
+      if (iosNeedsHome) {
+        toast('iPhone\'da bildirim almak için: Safari\'de Paylaş düğmesine basıp "Ana Ekrana Ekle"yi seçin, sonra ana ekrandaki Art World simgesinden açıp zile basın.');
+        return;
+      }
+      busy = true;
+      api.getSubscription().then(function (sub) {
+        if (sub) {
+          if (!window.confirm('Son dakika bildirimlerini kapatmak istiyor musunuz?')) return null;
+          return api.unsubscribe().then(function () { setState(false); toast('Bildirimler kapatıldı.'); });
+        }
+        return api.subscribe().then(function () { setState(true); toast('Bildirimler açıldı. Önemli haberleri size bildireceğiz.'); });
+      }).catch(function (e) {
+        toast(e && e.message ? e.message : 'Bildirimler açılamadı.');
+      }).then(function () { busy = false; });
+    });
+  }
+
   function boot() {
     $$(document, '[data-bsx-share]').forEach(initShare);
+    $$(document, '[data-bsx-push]').forEach(initPush);
     $$(document, '[data-bsx-popup]').forEach(initPopup);
     $$(document, '[data-bsx-tabs]').forEach(initTabs);
     $$(document, '[data-bsx-ticker]').forEach(initTicker);

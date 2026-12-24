@@ -12,7 +12,8 @@ async function runScheduledTasks() {
     ['articles', publishScheduledArticles],
     ['modules', publishDue],
     ['bots', runDueBots],
-    ['feeds', runDueFeeds]
+    ['feeds', runDueFeeds],
+    ['push', () => require('./push').sendDueBreaking()]
   ]) {
     try {
       const value = await task();

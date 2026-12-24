@@ -516,3 +516,9 @@ body:has(.dashboard-page) .dashboard-page{width:min(100rem,calc(100% - 3rem))}
 .story-body .article-inline-image{margin:1.5em 0}
 .story-body .article-inline-image img{display:block;width:100%;height:auto;border-radius:6px}
 .story-body .article-inline-image figcaption{margin-top:.4em;font-size:.9rem;color:#5b6b78}
+
+.article-row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.push-device-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.push-preview{display:flex;gap:12px;align-items:flex-start;max-width:420px;padding:12px 14px;border:1px solid var(--line,#e5e7eb);border-radius:12px;background:#f9fafb;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.push-preview img{border-radius:8px;flex:none}.push-preview div{display:grid;gap:2px;min-width:0}.push-preview strong{font-size:14px;overflow-wrap:anywhere}.push-preview span{font-size:13px;color:#4b5563;overflow-wrap:anywhere}
+.push-device-row span{font-size:13px;color:var(--muted,#6b7280)}

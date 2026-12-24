@@ -320,8 +320,8 @@ async function initializeAdminPanel() {
 
 function applyDashboardPermissions(role) {
   const access = {
-    admin: ['genel', 'haber', 'reklam', 'crm', 'kullanicilar', 'ayarlar', 'site-kimligi', 'aktivite', 'sayfa', 'sayfalar', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'footer-linkleri', 'botlar', 'anketler', 'ziyaretci-haberleri', 'resmi-ilanlar', 'seri-ilanlar', 'burc-film', 'hakkimizda-ayarlari', 'modul-ayarlari', 'tema-ayarlari', 'cron-ayarlari', 'sosyal-medya'],
-    editor_in_chief: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'burc-film'],
+    admin: ['genel', 'haber', 'reklam', 'crm', 'kullanicilar', 'ayarlar', 'site-kimligi', 'aktivite', 'sayfa', 'sayfalar', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'footer-linkleri', 'botlar', 'anketler', 'ziyaretci-haberleri', 'resmi-ilanlar', 'seri-ilanlar', 'bildirimler', 'burc-film', 'hakkimizda-ayarlari', 'modul-ayarlari', 'tema-ayarlari', 'cron-ayarlari', 'sosyal-medya'],
+    editor_in_chief: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'bildirimler', 'burc-film'],
     editor: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'burc-film'],
     reporter: ['genel', 'haber'],
     ad_sales: ['genel', 'reklam'],
@@ -1035,7 +1035,23 @@ function makeArticleRow(article) {
   edit.textContent = 'Düzenle';
   edit.setAttribute('aria-label', `“${article.headline}” haberini düzenle`);
   edit.addEventListener('click', () => openArticleEditor?.(article.id));
-  row.append(dot, title, category, state, time, edit);
+  // Yayındaki haber için "Bildirim" düğmesi: Bildirimler sekmesini bu haberle doldurulmuş açar (admin-push.js).
+  const actions = document.createElement('span');
+  actions.className = 'article-row-actions';
+  actions.append(edit);
+  if (article.status === 'published' && ['admin', 'editor_in_chief'].includes(currentAdminRole)) {
+    const notify = document.createElement('button');
+    notify.className = 'secondary-action article-row-action';
+    notify.type = 'button';
+    notify.textContent = 'Bildirim';
+    notify.setAttribute('aria-label', `“${article.headline}” için bildirim gönder`);
+    notify.addEventListener('click', () => {
+      $('.admin-tab[data-tab="bildirimler"]')?.click();
+      document.dispatchEvent(new CustomEvent('aw:push-article', { detail: { id: article.id } }));
+    });
+    actions.append(notify);
+  }
+  row.append(dot, title, category, state, time, actions);
   return row;
 }
 
