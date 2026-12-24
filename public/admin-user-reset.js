@@ -62,7 +62,7 @@
 
   var warning = document.createElement('p');
   warning.className = 'form-wide';
-  warning.textContent = 'Kullanıcının tüm açık oturumları kapatılır. Kendi parolanızı değiştiriyorsanız oturumunuz da kapanır.';
+  warning.textContent = 'Kullanıcının tüm açık oturumları kapatılır. Kendi parolanızı değiştiriyorsanız yalnız bu cihazdaki oturumunuz açık kalır.';
 
   var submit = document.createElement('button');
   submit.className = 'primary-action';

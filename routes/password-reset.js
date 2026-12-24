@@ -187,7 +187,9 @@ async function handleAdminSetPassword(user, req, res, id) {
       [id, passwordHash]
     );
     if (!rows[0]) throw new HttpError(404, 'Kullanıcı bulunamadı.');
-    const sessions = await client.query('DELETE FROM user_sessions WHERE user_id = $1', [id]);
+    // Yönetici kendi parolasını belirliyorsa bu oturum açık kalır; diğer cihazlardaki oturumlar kapanır.
+    const keep = String(id) === String(user.id) ? user.session_id : null;
+    const sessions = await client.query('DELETE FROM user_sessions WHERE user_id = $1 AND ($2::bigint IS NULL OR id <> $2)', [id, keep]);
     sessionsRevoked = sessions.rowCount;
     await client.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [id]);
     await client.query(

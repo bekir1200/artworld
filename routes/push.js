@@ -11,6 +11,7 @@
 
 const webpush = require('web-push');
 const pool = require('../db/pool');
+const { clientIp } = require('./client-ip');
 
 const PUBLIC_BASE = '/api/push';
 const ADMIN_BASE = '/api/admin/push';
@@ -105,7 +106,7 @@ function subscriptionFields(input) {
 // Ziyaretçi uç noktaları için IP başına basit sayaç (abonelik isteği seli olmasın).
 const hits = new Map();
 function rateLimit(req, limit) {
-  const ip = String(req.headers['cf-connecting-ip'] || req.socket?.remoteAddress || '');
+  const ip = clientIp(req);
   const now = Date.now();
   if (hits.size > 5000) for (const [key, value] of hits) if (value.reset < now) hits.delete(key);
   const bucket = hits.get(ip);

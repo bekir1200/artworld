@@ -320,12 +320,12 @@ async function initializeAdminPanel() {
 
 function applyDashboardPermissions(role) {
   const access = {
-    admin: ['genel', 'haber', 'reklam', 'crm', 'kullanicilar', 'ayarlar', 'site-kimligi', 'aktivite', 'sayfa', 'sayfalar', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'footer-linkleri', 'botlar', 'anketler', 'ziyaretci-haberleri', 'resmi-ilanlar', 'seri-ilanlar', 'bildirimler', 'burc-film', 'hakkimizda-ayarlari', 'modul-ayarlari', 'tema-ayarlari', 'cron-ayarlari', 'sosyal-medya'],
-    editor_in_chief: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'bildirimler', 'burc-film'],
-    editor: ['genel', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'burc-film'],
-    reporter: ['genel', 'haber'],
-    ad_sales: ['genel', 'reklam'],
-    crm_manager: ['genel', 'crm']
+    admin: ['genel', 'hesabim', 'haber', 'reklam', 'crm', 'kullanicilar', 'ayarlar', 'site-kimligi', 'aktivite', 'sayfa', 'sayfalar', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'footer-linkleri', 'botlar', 'anketler', 'ziyaretci-haberleri', 'resmi-ilanlar', 'seri-ilanlar', 'bildirimler', 'burc-film', 'hakkimizda-ayarlari', 'modul-ayarlari', 'tema-ayarlari', 'cron-ayarlari', 'sosyal-medya'],
+    editor_in_chief: ['genel', 'hesabim', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'bildirimler', 'burc-film'],
+    editor: ['genel', 'hesabim', 'haber', 'makaleler', 'yazarlar', 'programcilar', 'galeriler', 'videolar', 'yorumlar', 'anketler', 'sayfalar', 'footer-linkleri', 'ziyaretci-haberleri', 'botlar', 'resmi-ilanlar', 'seri-ilanlar', 'burc-film'],
+    reporter: ['genel', 'hesabim', 'haber'],
+    ad_sales: ['genel', 'hesabim', 'reklam'],
+    crm_manager: ['genel', 'hesabim', 'crm']
   };
   const allowed = new Set(access[role] || ['genel']);
   $$('.admin-tab').forEach((tab) => { tab.hidden = !allowed.has(tab.dataset.tab); });

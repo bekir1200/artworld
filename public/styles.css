@@ -524,3 +524,5 @@ body:has(.dashboard-page) .dashboard-page{width:min(100rem,calc(100% - 3rem))}
 .push-device-row span{font-size:13px;color:var(--muted,#6b7280)}
 .push-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start;padding:12px 14px;border-bottom:1px solid #f0f2f3}
 .push-history-row .managed-identity{display:grid;gap:4px;min-width:0}.push-history-row strong{overflow-wrap:anywhere}.push-history-row small{color:var(--muted);line-height:1.45}
+
+.session-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 14px;border-bottom:1px solid #f0f2f3}.session-row .managed-identity{display:grid;gap:4px;min-width:0}.session-row strong{overflow-wrap:anywhere}.session-row small{color:var(--muted);line-height:1.45}.session-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}@media(max-width:560px){.session-row{grid-template-columns:1fr}.session-actions{justify-content:flex-start}}

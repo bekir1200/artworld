@@ -13,7 +13,7 @@ const newAdminModules = [
   require('./columns'), require('./galleries'), require('./videos'), require('./comments'), require('./polls'),
   require('./static-pages'), require('./footer-links'), require('./visitor-posts'), require('./bots'),
   require('./public-api'), require('./dashboard-widgets'), require('./announcements'), require('./horoscope-movies'),
-  require('./settings-ext'), require('./password-reset'), require('./people'), require('./video-files'), require('./classifieds'), require('./push')
+  require('./settings-ext'), require('./password-reset'), require('./people'), require('./video-files'), require('./classifieds'), require('./push'), require('./sessions')
 ];
 // Shared helpers handed to route modules that live outside this file (function declarations are hoisted).
 const moduleCtx = { sendGmail, gmailCredentials, gmailAccessToken, checkSameOrigin };
@@ -162,13 +162,20 @@ async function getSession(req) {
   const token = cookieValue(req, 'artworld_session');
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
   const { rows } = await pool.query(
-    `SELECT u.id, u.email, u.display_name, u.role
+    `SELECT u.id, u.email, u.display_name, u.role, s.id AS session_id, s.last_seen_at
        FROM user_sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.is_active = TRUE`,
     [hashToken(token)]
   );
-  return rows[0] || null;
+  const session = rows[0];
+  if (!session) return null;
+  // "Açık oturumlar" listesindeki son görülme; her istekte değil, en fazla dakikada bir yazılır.
+  if (Date.now() - new Date(session.last_seen_at).getTime() > 60_000) {
+    pool.query('UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1', [session.session_id]).catch(() => {});
+  }
+  delete session.last_seen_at;
+  return session;
 }
 
 function requireRole(user, allowed) {
@@ -400,7 +407,10 @@ async function adminUsers(user, req, res, method, pathname) {
         [targetId, nextName, nextRole, nextActive, passwordHash]
       );
       if (input.password !== undefined || !nextActive || nextRole !== before.role) {
-        await client.query('DELETE FROM user_sessions WHERE user_id = $1', [targetId]);
+        // Kendi hesabında yalnız parola değiştiyse bu oturum açık kalır; diğer cihazlardaki oturumlar kapanır.
+        const keepCurrent = targetId === Number(user.id) && nextActive && nextRole === before.role;
+        await client.query('DELETE FROM user_sessions WHERE user_id = $1 AND ($2::bigint IS NULL OR id <> $2)',
+          [targetId, keepCurrent ? user.session_id : null]);
       }
       await client.query(
         `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
@@ -897,8 +907,8 @@ async function login(req, res) {
   const token = randomBytes(32).toString('base64url');
   await pool.query('DELETE FROM user_sessions WHERE expires_at <= NOW()');
   await pool.query(
-    'INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL \'1 hour\'))',
-    [user.id, hashToken(token), sessionHours]
+    'INSERT INTO user_sessions (user_id, token_hash, expires_at, ip_address, user_agent) VALUES ($1, $2, NOW() + ($3 * INTERVAL \'1 hour\'), $4, $5)',
+    [user.id, hashToken(token), sessionHours, clientIp(req).slice(0, 64), String(req.headers['user-agent'] || '').slice(0, 400)]
   );
   await pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
   setSessionCookie(res, token, sessionHours);
