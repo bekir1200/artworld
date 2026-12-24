@@ -80,7 +80,7 @@ function bodyHtml(body) {
 function fullPage(parts, { title, description, main, popupHtml = '' }) {
   const { site, nav, footer } = parts;
   const head = L.head(title, description)
-    .replace('</head>', '<link rel="stylesheet" href="/bsx-inner.css"><link rel="stylesheet" href="/public-modules.css"></head>');
+    .replace('</head>', '<link rel="stylesheet" href="/bsx-inner.css?v=20261224"><link rel="stylesheet" href="/public-modules.css"></head>');
   return `${head}<div id="top"></div>${L.topbar(site)}${L.header(site, nav)}`
     + `<main class="bsx-main"><div class="bsx-inner">${main}</div></main>`
     + `${L.footer(site, footer)}${popupHtml || ''}${L.scripts()}`;
@@ -176,8 +176,13 @@ function shareHtml(a) {
     ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`],
     ['WhatsApp', `https://wa.me/?text=${encodeURIComponent(`${text} ${pageUrl}`.trim())}`],
   ];
+  // Instagram ve TikTok'un web paylaşım adresi yok: telefonda sistemin paylaşım menüsü açılır,
+  // bilgisayarda bağlantı panoya kopyalanır (public/bsx.js initShare).
+  const apps = ['Instagram', 'TikTok'].map((label) =>
+    `<button type="button" data-bsx-share="${esc(label)}" data-url="${esc(pageUrl)}" data-title="${esc(text)}">${esc(label)}</button>`);
+  apps.push(`<button type="button" data-bsx-share="" data-url="${esc(pageUrl)}" data-title="${esc(text)}">Bağlantıyı kopyala</button>`);
   return `<div class="bsx-share"><span>Paylaş:</span>${links.map(([label, href]) =>
-    `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join('')}</div>`;
+    `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join('')}${apps.join('')}</div>`;
 }
 
 function renderArticlePage({ shell, article, related, popular, ad, commentsHtml, popupHtml } = {}) {

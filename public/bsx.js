@@ -304,7 +304,58 @@
     setTimeout(open, 1500);
   }
 
+  // Paylaş: Instagram/TikTok/kopyala düğmeleri. Instagram ve TikTok'un web paylaşım adresi yok.
+  // Telefonda sistemin paylaşım menüsü açılır (Instagram/TikTok oradan seçilir); bilgisayarda
+  // bağlantı panoya kopyalanır ve uygulamanın sitesi yeni sekmede açılır.
+  var SHARE_SITES = { Instagram: 'https://www.instagram.com/', TikTok: 'https://www.tiktok.com/upload' };
+  function isTouchPhone() {
+    try { return window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(max-width: 1024px)').matches; }
+    catch (e) { return false; }
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+  function initShare(btn) {
+    var original = btn.textContent;
+    btn.addEventListener('click', function () {
+      var url = btn.getAttribute('data-url') || location.href;
+      var title = btn.getAttribute('data-title') || document.title;
+      var app = btn.getAttribute('data-bsx-share');
+      function done(msg) {
+        btn.textContent = msg;
+        setTimeout(function () { btn.textContent = original; }, 4000);
+      }
+      if (app && navigator.share && isTouchPhone()) {
+        navigator.share({ title: title, url: url }).catch(function () {});
+        return;
+      }
+      // Açılır pencere engeline takılmamak için sekme tıklama anında açılır.
+      if (app && SHARE_SITES[app]) window.open(SHARE_SITES[app], '_blank', 'noopener');
+      copyText(url).then(function (ok) {
+        if (ok) done(app ? 'Bağlantı kopyalandı, paylaşıma yapıştırın' : 'Bağlantı kopyalandı');
+        else window.prompt('Bağlantıyı kopyalayın:', url);
+      });
+    });
+  }
+
   function boot() {
+    $$(document, '[data-bsx-share]').forEach(initShare);
     $$(document, '[data-bsx-popup]').forEach(initPopup);
     $$(document, '[data-bsx-tabs]').forEach(initTabs);
     $$(document, '[data-bsx-ticker]').forEach(initTicker);

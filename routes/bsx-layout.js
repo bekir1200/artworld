@@ -124,7 +124,7 @@ function popup(adHtml, hours) {
 }
 
 function scripts() {
-  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/bsx.js" defer></script><script src="/site-modules.js" defer></script></body></html>`;
+  return `<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="/bsx.js?v=20261224b" defer></script><script src="/site-modules.js" defer></script></body></html>`;
 }
 
 module.exports = { head, topbar, header, footer, popup, scripts };

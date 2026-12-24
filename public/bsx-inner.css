@@ -119,8 +119,11 @@
   margin: 16px 0;
   font-size: 13px;
 }
-.bsx-share a {
+.bsx-share a,
+.bsx-share button {
   display: inline-block;
+  font-family: inherit;
+  cursor: pointer;
   padding: 6px 12px;
   border: 1px solid var(--bsx-line);
   border-radius: 999px;
@@ -129,7 +132,8 @@
   color: var(--bsx-text);
   background: var(--bsx-card);
 }
-.bsx-share a:hover { border-color: var(--bsx-red); color: var(--bsx-red); }
+.bsx-share a:hover,
+.bsx-share button:hover { border-color: var(--bsx-red); color: var(--bsx-red); }
 
 /* ---------- Ilgili haberler / yorumlar ---------- */
 .bsx-related { margin-top: 32px; padding-top: 16px; }
@@ -344,7 +348,8 @@ body.bsx-dark .bsx-article-body { color: #f3f4f6; }
 body.bsx-dark .bsx-article-body h2,
 body.bsx-dark .bsx-article-body h3 { color: #f3f4f6; }
 body.bsx-dark .bsx-share { color: #9ca3af; }
-body.bsx-dark .bsx-share a { background: #1f2937; color: #f3f4f6; border-color: #374151; }
+body.bsx-dark .bsx-share a,
+body.bsx-dark .bsx-share button { background: #1f2937; color: #f3f4f6; border-color: #374151; }
 body.bsx-dark .bsx-related { color: #f3f4f6; }
 body.bsx-dark .bsx-related ul { color: #f3f4f6; }
 body.bsx-dark .bsx-related li { border-bottom-color: #374151; }
