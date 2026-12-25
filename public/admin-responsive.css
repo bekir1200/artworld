@@ -140,7 +140,9 @@
 
 /* Haber kuyruğu: orta genişlikte başlık sütunu yer kazansın (kategori/durum/tarih içerik kadar). */
 @container admin-panel (min-width: 521px) and (max-width: 900px) {
-  [data-panel="haber"] .article-row { grid-template-columns: 8px minmax(0, 1fr) auto auto auto auto; }
+  [data-panel="haber"] .article-row { grid-template-columns: 8px minmax(0, 1fr) auto auto auto; row-gap: 6px; }
+  /* Düzenle / Bildirim / Sil başlığı sıkıştırmasın: alt satıra iner. */
+  [data-panel="haber"] .article-row .article-row-actions { grid-column: 2 / -1; justify-content: flex-start; }
 }
 
 /* Sol menü: başlıklı bölümler (İçerik / Okur ve Gelir / Site / Yönetim).

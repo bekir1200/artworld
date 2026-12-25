@@ -1051,6 +1051,28 @@ function makeArticleRow(article) {
     });
     actions.append(notify);
   }
+  // Kalıcı silme: yalnız yönetici ve yazı işleri müdürü (sunucu da aynı yetkiyi ister).
+  if (['admin', 'editor_in_chief'].includes(currentAdminRole)) {
+    const remove = document.createElement('button');
+    remove.className = 'secondary-action article-row-action';
+    remove.type = 'button';
+    remove.textContent = 'Sil';
+    remove.setAttribute('aria-label', `“${article.headline}” haberini sil`);
+    remove.addEventListener('click', async () => {
+      const live = article.status === 'published' ? ' Haber şu an sitede yayında; silinince sayfası açılmaz.' : '';
+      if (!window.confirm(`“${article.headline}” haberi kalıcı olarak silinsin mi?${live} Bu işlem geri alınamaz.`)) return;
+      remove.disabled = true;
+      try {
+        await apiRequest(`/api/articles/${encodeURIComponent(article.id)}`, { method: 'DELETE' });
+        row.remove();
+        loadArticleLists().catch(() => {});
+      } catch (error) {
+        remove.disabled = false;
+        window.alert(error.message);
+      }
+    });
+    actions.append(remove);
+  }
   row.append(dot, title, category, state, time, actions);
   return row;
 }

@@ -1086,6 +1086,35 @@ async function getArticle(user, articleId) {
   return { ...article, category_ids: categoryRows.map((row) => Number(row.category_id)), tags: tagRows.map((row) => row.name), body, cover_url: article.cover_storage_key ? `/media/${article.cover_storage_key}` : '', revisions };
 }
 
+// Haberi kalıcı siler (yalnız yönetici ve yazı işleri müdürü). Kategori, etiket, sürüm ve görsel bağları
+// veritabanında kendiliğinden silinir; yorumlar ayrıca silinir, gönderilmiş bildirim kayıtları haber bağı boşaltılarak kalır.
+const articleDeleteRoles = new Set(['admin', 'editor_in_chief']);
+async function deleteArticle(user, req, articleId) {
+  requireRole(user, articleDeleteRoles);
+  checkSameOrigin(req);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT id, headline, status, slug FROM articles WHERE id = $1 FOR UPDATE', [articleId]);
+    const article = rows[0];
+    if (!article) throw new HttpError(404, 'Haber bulunamadı ya da zaten silinmiş.');
+    await client.query('DELETE FROM comments WHERE article_id = $1', [articleId]);
+    await client.query('DELETE FROM articles WHERE id = $1', [articleId]);
+    await client.query(
+      `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, before_data)
+       VALUES ($1, 'article.deleted', 'article', $2, $3::jsonb)`,
+      [user.id, articleId, JSON.stringify({ headline: article.headline, status: article.status, slug: article.slug })]
+    );
+    await client.query('COMMIT');
+    return { id: article.id };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function updateArticle(user, req, articleId) {
   requireRole(user, writers);
   checkSameOrigin(req);
@@ -1549,6 +1578,9 @@ async function handleApi(req, res, pathname, url) {
     if (req.method === 'POST' && pathname === '/api/articles') {
       const article = await createArticle(user, req);
       return sendJson(res, 201, { article });
+    }
+    if (req.method === 'DELETE' && /^\/api\/articles\/\d+$/.test(pathname)) {
+      return sendJson(res, 200, { deleted: await deleteArticle(user, req, articleIdFromPath(pathname)) });
     }
     if (req.method === 'PATCH' && /^\/api\/articles\/\d+$/.test(pathname)) {
       const article = await updateArticle(user, req, articleIdFromPath(pathname));
