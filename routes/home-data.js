@@ -884,6 +884,8 @@ function assemble(raw) {
       social: social.length ? social : [{ key: 'yt', href: YT_DEFAULT }],
       showAnnouncements: settingValue(settings, 'module.announcements') === 'on',
       showClassifieds: settingValue(settings, 'module.classifieds') === 'on',
+      // 20'li manşette görselin üstündeki başlık yazısı (Modül Ayarları > 20'li Manşet Başlıkları; varsayılan kapalı).
+      featuredTitles: settings['module.featuredTitles'] === 'on',
       // Üst bardaki CANLI YAYIN düğmesi (Modül Ayarları > Canlı Yayın Butonu / Bağlantısı).
       live: settingValue(settings, 'module.liveButton') === 'off' ? null
         : { href: String(settings['live.url'] || '').trim() || '/canli-yayin' }

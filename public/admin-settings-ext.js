@@ -154,7 +154,8 @@
   const MODULE_CARDS = [
     ['module.breaking', 'Son Dakika', 'toggle'],
     ['module.strip', 'Yatay Manşet', 'toggle'],
-    ['module.featured', 'Spot', 'toggle'],
+    ['module.featured', "20'li Manşet", 'toggle'],
+    ['module.featuredTitles', "20'li Manşet Başlıkları", 'toggle'],
     ['module.fx', 'Döviz Kurları', 'toggle'],
     ['module.columnists', 'Yazarlar', 'toggle'],
     ['module.photos', 'Foto Galeri', 'toggle'],

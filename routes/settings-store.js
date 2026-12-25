@@ -11,6 +11,7 @@ const DEFAULTS = {
   'module.breaking': 'on',
   'module.strip': 'on',
   'module.featured': 'on',
+  'module.featuredTitles': 'off',
   'module.fx': 'on',
   'module.columnists': 'on',
   'module.photos': 'on',

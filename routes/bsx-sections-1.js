@@ -133,11 +133,13 @@ function featured(data) {
   const gundem = cardsOf(data.gundem);
   const hasSide = gundem.length > 0;
 
+  // Başlık yazısı Modül Ayarları'ndan açılır; kapalıyken başlık bağlantı adı ve görsel açıklaması olarak kalır.
+  const showTitles = Boolean(data.site && data.site.featuredTitles);
   const slideHtml = slides
-    .map((c, i) => `<a class="bsx-feat-slide${i === 0 ? ' is-active' : ''}" data-bsx-slide href="${esc(hrefOf(c.href))}">`
+    .map((c, i) => `<a class="bsx-feat-slide${i === 0 ? ' is-active' : ''}" data-bsx-slide href="${esc(hrefOf(c.href))}"${showTitles ? '' : ` aria-label="${esc(c.title)}"`}>`
       + `<div class="bsx-feat-img">${slideImg(c, i)}</div>`
       + `<span class="bsx-feat-tag">Video Haber</span>`
-      + `<div class="bsx-feat-cap"><h2 class="bsx-feat-title">${esc(c.title)}</h2></div>`
+      + (showTitles ? `<div class="bsx-feat-cap"><h2 class="bsx-feat-title">${esc(c.title)}</h2></div>` : '')
       + `</a>`)
     .join('');
   const numsHtml = slides
